@@ -150,6 +150,10 @@ sudo env RPMSG_LIB_DIR="$PWD/rpmsg-work/diagnostic-lib" \
 
 A host-DMA pass with an Unverified result in 03 means DSP inference has not yet been tested. Do not proceed to inference if 04 fails. Check exit code 0, REPEAT_OK, output comparison, and a valid benchmark interval for each run in 08. Single-threaded ORT is the default; this test configuration has debug logging enabled. Do not overwrite global Debian libraries.
 
+### G. Optional extension: D435i to VXE to host
+
+After the TIDL checks, follow the [VXE deployment procedure](../camera-display/vxe-port/deployment-en.md) using a separate boot entry with the same kernel. The user edits `extlinux.conf` directly. After verifying 300 H.264 frames from synthetic NV12, run the [board sender, SSH forwarding and host GStreamer commands](../camera-display/vxe-port/streaming-en.md). The current baseline is D435i 1080p30 input, 1280×720 output at 30 fps and a VXE target bitrate of 500 kbit/s. Repeat the existing inference test in the VXE candidate boot to check for a TIDL regression.
+
 ## Tools and remaining work
 
 Observed host versions: ARM64 GCC 15.2.0, GNU Make 4.4.1, Python 3.14.4, Docker 29.10.0. These describe the tested environment, not necessarily mandatory exact versions. TI Arm Clang 4.0.4.LTS for firmware and Ubuntu22.04/Python 3.10/TI ORT 1.15/Tools 11_02_04_00 for model compilation are part of the release alignment. Additional host dependencies are listed in files/scripts/install-kernel-build-deps.sh. Record the installed board c++/Python 3 versions and use the supplied SDK headers.

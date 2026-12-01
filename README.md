@@ -30,6 +30,13 @@ Required patches, configuration files, and scripts are in [summary/files](summar
 | MCU2_0 firmware | ETHFW disabled |
 | ORT execution | Single-threaded, sequential execution, spinning disabled |
 
+## Camera and VXE extension
+
+Board tests confirmed D435i RGB input, synthetic VXE H.264 encoding and D435i playback on the host through SSH and GStreamer. The current streaming baseline is **1280×720 at 30 fps with a VXE target bitrate of 500 kbit/s**. TIDL regression in the VXE candidate boot, concurrent streaming and inference, and the CPU, traffic and receiver comparison with JPEG remain open.
+
+- [Streaming reproduction commands](camera-display/vxe-port/streaming-en.md)
+- [Camera and display work log](camera-display/worklog-en.md) and [outcomes and follow-up](camera-display/outcomes-en.md)
+
 ## Supporting evidence
 
 - [Porting feasibility, quantization reassessment, and repeated-run results](bbai64-porting/docs/porting-reassessment-en.md)

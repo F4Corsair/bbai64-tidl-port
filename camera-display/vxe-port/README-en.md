@@ -1,6 +1,6 @@
 # BBAI64 VXE port preparation
 
-[한국어](README-ko.md) · [Feasibility assessment](preanalysis-en.md) · [Deployment guide](deployment-en.md) · [Work log](../worklog-en.md) · [Outcomes](../outcomes-en.md) · [Board results](results-en.md)
+[한국어](README-ko.md) · [Feasibility assessment](preanalysis-en.md) · [Deployment guide](deployment-en.md) · [Work log](../worklog-en.md) · [Outcomes](../outcomes-en.md) · [Board results](results-en.md) · [Streaming](streaming-en.md)
 
 ## Source and checks
 

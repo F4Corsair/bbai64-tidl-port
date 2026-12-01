@@ -19,3 +19,7 @@ The work used the existing Debian 13.6 and `6.18.39-arm64-k3-r47-tidl3` TIDL env
 
 - The r47 tree lacked a dedicated driver. Compared it with TI 11.02 modules, DTBs and packages. The exact source revision initially remained open. The release meta-ti recipe identified it, and source inspection confirmed the V4L2 compatibility branches and embedded MTX firmware.
 - Prepared an external module build against the existing r47 output and verified offline that the candidate DTB adds one VXE node. The user built the module, manually added a candidate entry to `extlinux.conf` with the original default preserved, and ran the synthetic-input test. [Feasibility assessment](vxe-port/preanalysis-en.md) · [Source and build](vxe-port/README-en.md) · [Deployment and recovery](vxe-port/deployment-en.md) · [Board result](vxe-port/results-en.md)
+
+- On 2026-12-01 the user streamed 640×360 VXE H.264 from D435i `/dev/video5` and played it through an SSH tunnel using GStreamer. The guide now records the working sender and receiver commands. [Streaming commands](vxe-port/streaming-en.md)
+
+The current reproduction baseline is **1280×720 at 30 fps with a VXE target bitrate of 500 kbit/s**. The 640×360 playback above records the initial test.

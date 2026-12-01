@@ -150,6 +150,10 @@ sudo env RPMSG_LIB_DIR="$PWD/rpmsg-work/diagnostic-lib" \
 
 03의 호스트 DMA 통과/미검증은 DSP 추론까지 검증하지 않았다는 뜻이다. 04 오류면 추론으로 진행하지 않는다. 08의 종료0·REPEAT_OK·출력비교·매회 benchmark를 확인한다. ORT 단일 스레드가 기본이며 debug 로그가 켜진 시험 구성이다. 전역 Debian 라이브러리를 덮어쓰지 않는다.
 
+### G. 선택 확장: D435i → VXE → 호스트
+
+TIDL 기능 검사 이후 [VXE 빌드·배포](../camera-display/vxe-port/deployment-ko.md)에 따라 동일 커널의 별도 후보 부트 항목을 사용한다. `extlinux.conf` 항목은 사용자가 직접 편집한다. 합성 NV12에서 H.264 300프레임을 확인한 후 [보드 송신·SSH 포워딩·호스트 GStreamer 명령](../camera-display/vxe-port/streaming-ko.md)을 실행한다. 현재 기준은 D435i 1080p30 입력, 1280×720·30 fps 출력, VXE 목표 500 kbit/s다. VXE 후보에서 기존 TIDL 시험을 다시 실행해 추론 회귀 여부를 확인한다.
+
 ## 도구와 남은 작업
 
 호스트 실측: ARM64 GCC 15.2.0, GNU Make 4.4.1, Python 3.14.4, Docker 29.10.0. 이들은 시험 이력이며 모두 필수 고정 버전이라고 단정하지 않는다. 펌웨어 TI Arm Clang 4.0.4.LTS와 모델 Ubuntu22.04/Python3.10/TI ORT1.15/Tools11_02_04_00은 버전 결합 기준이다. 호스트 추가 의존성은 files/scripts/install-kernel-build-deps.sh에 고정된 패키지 목록 참조. 보드 c++/Python3는 설치된 버전을 기록하고 SDK headers와 함께 사용한다.

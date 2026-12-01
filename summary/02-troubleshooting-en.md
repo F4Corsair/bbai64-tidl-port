@@ -14,6 +14,9 @@ For the working configuration, follow the [reproduction essentials](01-reproduct
 | Model compilation | SIGBUS immediately after Docker tivxInit → shm_size=1gb | [Analysis](../tidl/sigbus-analysis-en.md), [Docker configuration](../tidl/compose.yaml) |
 | Historical C++ TIDL Run | ORT Run stalled after graph verification. The C++ probe recovered with intra-op and inter-op set to 1, sequential execution, and spinning disabled in both sessions. | [Threading diagnosis](../bbai64-porting/docs/ort-thread-diagnostics-en.md) |
 | Repeated execution | One warm-up+10 runs passed; output drift 0 → preserve working settings | [Repeat guide](../bbai64-porting/docs/repeat-validation-en.md), [reassessment](../bbai64-porting/docs/porting-reassessment-en.md) |
+| D435i remote video | JPEG encoded at 30 fps but SSH playback stalled → switched to VXE H.264 and MPEG-TS, with playback confirmed. The cause and improvement remain unmeasured | [Work log](../camera-display/worklog-en.md), [current commands](../camera-display/vxe-port/streaming-en.md) |
+| VXE encoder | No encoder node on r47 → added the r47 external module and VXE DT node. All 300 synthetic H.264 frames decoded | [Assessment](../camera-display/vxe-port/preanalysis-en.md), [board results](../camera-display/vxe-port/results-en.md) |
+| IMX219 | SK DTBO merge failed with `FDT_ERR_NOTFOUND` → verify the BBAI64 CSI path and Linux/RTOS ownership | [Board assessment](../camera-display/board-assessment/report-en.md) |
 
 `running`, `Initialization Done`, and RPMsg device presence do not prove inference success. The original 04 could incorrectly pass because SDK code overwrote an error status; the current script also checks error logs. The original 05 used Unverified/exit 2 for a functional pass with incomplete MMA evidence. The current version reports functional success separately from remaining validation.
 

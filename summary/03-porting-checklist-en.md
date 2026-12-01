@@ -112,6 +112,11 @@ Pin the SoC and Tools, and hash the model, artifacts, input, and preprocessing a
 
 Label conclusions **Verified/Likely/Unverified**. Continue when a fixable boundary has been identified; proceed conditionally when required source, tools, and recovery are available; defer when those prerequisites cannot be obtained. A conclusion that Debian cannot be retained must identify the specific blocking interface.
 
+### 5.6. Validating camera and VXE alongside TIDL
+
+1. Treat VXE as a separate external kernel module and DT node. Compare existing TIDL reserved memory and remoteproc configuration and keep the baseline boot entry.
+2. Verify V4L2 registration, synthetic encoding, USB camera streaming and TIDL inference individually. After repeated TIDL inference passes in the VXE candidate boot, test it alongside streaming.
+
 ## 6. Contents of summary/files
 
 Included: four kernel patches and build configuration/scripts; noeth rebuild patches/tools; baseline/candidate DTs and map; validation scripts and ORT headers/probe source; the small RPMsg0.6.11 diagnostic library; SDK source-path/hash manifests and a selective exporter. Use of libraries remains subject to the original TI SDK license. The RPMsg diagnostic patch and TI license are included in files/rpmsg-work.

@@ -1,6 +1,6 @@
 # BBAI64 VXE 로컬 포팅 준비
 
-[English](README-en.md) · [사전 조사](preanalysis-ko.md) · [배포 가이드](deployment-ko.md) · [작업 과정](../worklog-ko.md) · [성과](../outcomes-ko.md) · [실기 결과](results-ko.md)
+[English](README-en.md) · [사전 조사](preanalysis-ko.md) · [배포 가이드](deployment-ko.md) · [작업 과정](../worklog-ko.md) · [성과](../outcomes-ko.md) · [실기 결과](results-ko.md) · [스트리밍](streaming-ko.md)
 
 ## 확보 및 검증 결과
 

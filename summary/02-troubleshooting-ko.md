@@ -14,6 +14,9 @@
 | 모델 컴파일 | Docker tivxInit 직후 SIGBUS → shm_size=1gb | [분석](../tidl/sigbus-analysis-ko.md), [Docker](../tidl/compose.yaml) |
 | 당시 C++ TIDL Run | 그래프 검증 후 ORT Run 정지. 두 세션의 intra/inter-op을 1로 지정하고 순차 실행과 spinning 비활성화를 적용해 C++ probe가 통과했다. | [단일 스레드 진단](../bbai64-porting/docs/ort-thread-diagnostics-ko.md) |
 | 반복 검증 | warm-up1+10회 성공, 출력변화0 → 성공 설정 고정 | [반복 가이드](../bbai64-porting/docs/repeat-validation-ko.md), [재평가](../bbai64-porting/docs/porting-reassessment-ko.md) |
+| D435i 원격 영상 | JPEG 인코딩은 30 fps였지만 SSH 수신 영상이 끊김 → VXE H.264와 MPEG-TS로 전환해 재생 확인. 끊김 원인과 성능 개선 폭은 미측정 | [작업 과정](../camera-display/worklog-ko.md), [현재 송수신 명령](../camera-display/vxe-port/streaming-ko.md) |
+| VXE 인코더 | r47에서 인코더 노드 미발견 → r47용 외부 모듈과 VXE DT 노드 추가 후 합성 H.264 300프레임 전체 디코딩 통과 | [사전 조사](../camera-display/vxe-port/preanalysis-ko.md), [실기 결과](../camera-display/vxe-port/results-ko.md) |
+| IMX219 | SK DTBO 합성이 `FDT_ERR_NOTFOUND`로 실패 → BBAI64 전용 CSI 경로와 Linux/RTOS 소유권 확인 필요 | [보드 조사](../camera-display/board-assessment/report-ko.md) |
 
 후속 Python 검증에서 포팅된 BBAI64의 TI ORT 1.15.0과 TIDL Tools `11_02_04_00` 공식 Python Wrapper가 통과했다. 직접 만든 Python 세션도 intra-op만 1로 지정하거나 스레드 옵션을 모두 기본값으로 둔 경우에 통과했다. 같은 ResNet18 입력에서 네 케이스가 각각 11/11회 TIDL 추론을 완료했고 출력은 동일했다. [Python 검증 결과](../bbai64-porting/python-ort-validation/results-ko.md)
 
