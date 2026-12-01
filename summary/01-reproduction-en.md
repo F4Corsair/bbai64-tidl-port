@@ -150,9 +150,83 @@ sudo env RPMSG_LIB_DIR="$PWD/rpmsg-work/diagnostic-lib" \
 
 A host-DMA pass with an Unverified result in 03 means DSP inference has not yet been tested. Do not proceed to inference if 04 fails. Check exit code 0, REPEAT_OK, output comparison, and a valid benchmark interval for each run in 08. Single-threaded ORT is the default; this test configuration has debug logging enabled. Do not overwrite global Debian libraries.
 
-### G. Optional extension: D435i to VXE to host
+### G. Host and board: build, install and stream with VXE
 
-After the TIDL checks, follow the [VXE deployment procedure](../camera-display/vxe-port/deployment-en.md) using a separate boot entry with the same kernel. The user edits `extlinux.conf` directly. After verifying 300 H.264 frames from synthetic NV12, run the [board sender, SSH forwarding and host GStreamer commands](../camera-display/vxe-port/streaming-en.md). The current baseline is D435i 1080p30 input, 1280×720 output at 30 fps and a VXE target bitrate of 500 kbit/s. Repeat the existing inference test in the VXE candidate boot to check for a TIDL regression.
+On the host, use the tidl3 output from step A. This requires the same ARM64 compiler as the kernel build, `Module.symvers`, `dtc` and `fdtoverlay`. The build script and DT overlay in `files/vxe/` generate the module and DTB for transfer. The user runs the build. Stop on failure before transferring the artifacts.
+
+```bash
+cd "$HOME/bbai64-repro"
+bash vxe/build.sh vxe-stage
+(cd vxe-stage && sha256sum -c SHA256SUMS)
+ssh beagle 'mkdir -p ~/vxe-stage'
+scp vxe-stage/{vxe-enc.ko,bbai64-tidl-vxe.dtb,SHA256SUMS} beagle:vxe-stage/
+```
+
+Install while the board is running the working tidl3 configuration. Check that `/boot/firmware` is the actual boot partition and the active entry uses the base DTB installed in step D. Stop before editing boot configuration if a check or install fails.
+
+```bash
+cd "$HOME/vxe-stage"
+k=6.18.39-arm64-k3-r47-tidl3
+boot=/boot/firmware
+conf=$boot/extlinux/extlinux.conf
+module=/lib/modules/$k/updates/vxe-enc.ko
+sha256sum -c SHA256SUMS &&
+  test "$(uname -r)" = "$k" &&
+  test "$(modinfo -F vermagic ./vxe-enc.ko | cut -d' ' -f1)" = "$k" &&
+  test ! -e "$conf.pre-vxe" && test ! -e "$module" &&
+  test ! -e "$boot/ti/bbai64-tidl-vxe.dtb" &&
+  sudo cp "$conf" "$conf.pre-vxe" &&
+  sudo install -Dm644 vxe-enc.ko "$module" &&
+  sudo depmod -a "$k" &&
+  sudo install -m644 bbai64-tidl-vxe.dtb "$boot/ti/"
+```
+
+Manually edit `/boot/firmware/extlinux/extlinux.conf`. Duplicate the working tidl3 entry and set `label tidl-vxe-test` and `fdt /ti/bbai64-tidl-vxe.dtb`. Keep the kernel and append arguments and change only the `bbai64_tidl.entry` value to `tidl-vxe-test`. Keep the existing default. Confirm the diff only adds the candidate, then run `sync` and `sudo reboot` and select it from the boot menu. On failure, select the original entry or manually restore `extlinux.conf.pre-vxe`.
+
+```bash
+diff -u /boot/firmware/extlinux/extlinux.conf.pre-vxe /boot/firmware/extlinux/extlinux.conf
+```
+
+Confirm the module and V4L2 node in the candidate boot. Stop if the VXE node is missing or the TIDL repeat check in step F fails. Use `--entry tidl-vxe-test` for the boot check in step F.
+
+```bash
+grep -w 'bbai64_tidl.entry=tidl-vxe-test' /proc/cmdline
+sudo modprobe vxe_enc
+v4l2-ctl --list-devices
+gst-inspect-1.0 v4l2h264enc
+```
+
+Start the board sender. `/dev/video5` was the D435i color node in the test. If the number changed, select the 1080p30 YUYV color node. GStreamer needs `h264parse`, `mpegtsmux` and `tcpserversink`.
+
+```bash
+gst-launch-1.0 -v \
+  v4l2src device=/dev/video5 io-mode=mmap ! \
+  'video/x-raw,format=YUY2,width=1920,height=1080,framerate=30/1' ! \
+  videoscale ! videoconvert ! \
+  'video/x-raw,format=NV12,width=1280,height=720,framerate=30/1' ! \
+  v4l2h264enc extra-controls="controls,video_bitrate=500000,video_gop_size=30,h264_i_frame_period=30" ! \
+  h264parse config-interval=-1 ! \
+  'video/x-h264,stream-format=byte-stream,alignment=au' ! \
+  mpegtsmux alignment=7 ! tcpserversink host=127.0.0.1 port=5000
+
+```
+
+Open the SSH tunnel in host terminal 1.
+
+```bash
+ssh -N -L 5000:127.0.0.1:5000 beagle
+
+```
+
+Receive the stream in host terminal 2. The receiver needs the `tsdemux` and `avdec_h264` plugins. A visible picture confirms the streaming path.
+
+```bash
+gst-launch-1.0 -v \
+  tcpclientsrc host=127.0.0.1 port=5000 ! \
+  tsdemux latency=0 ! h264parse ! avdec_h264 ! \
+  videoconvert ! autovideosink sync=false
+
+```
 
 ## Tools and remaining work
 

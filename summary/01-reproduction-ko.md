@@ -150,9 +150,83 @@ sudo env RPMSG_LIB_DIR="$PWD/rpmsg-work/diagnostic-lib" \
 
 03의 호스트 DMA 통과/미검증은 DSP 추론까지 검증하지 않았다는 뜻이다. 04 오류면 추론으로 진행하지 않는다. 08의 종료0·REPEAT_OK·출력비교·매회 benchmark를 확인한다. ORT 단일 스레드가 기본이며 debug 로그가 켜진 시험 구성이다. 전역 Debian 라이브러리를 덮어쓰지 않는다.
 
-### G. 선택 확장: D435i → VXE → 호스트
+### G. 호스트·보드: VXE 빌드, 설치와 스트리밍
 
-TIDL 기능 검사 이후 [VXE 빌드·배포](../camera-display/vxe-port/deployment-ko.md)에 따라 동일 커널의 별도 후보 부트 항목을 사용한다. `extlinux.conf` 항목은 사용자가 직접 편집한다. 합성 NV12에서 H.264 300프레임을 확인한 후 [보드 송신·SSH 포워딩·호스트 GStreamer 명령](../camera-display/vxe-port/streaming-ko.md)을 실행한다. 현재 기준은 D435i 1080p30 입력, 1280×720·30 fps 출력, VXE 목표 500 kbit/s다. VXE 후보에서 기존 TIDL 시험을 다시 실행해 추론 회귀 여부를 확인한다.
+호스트에서 A 단계의 tidl3 빌드 출력을 사용한다. 기존 빌드와 같은 ARM64 컴파일러, `Module.symvers`, `dtc`와 `fdtoverlay`가 필요하다. `files/vxe/`의 빌드 스크립트와 DT 오버레이로 전송할 모듈·DTB를 생성한다. 아래 빌드는 사용자가 실행한다. 실패하면 전송하지 않는다.
+
+```bash
+cd "$HOME/bbai64-repro"
+bash vxe/build.sh vxe-stage
+(cd vxe-stage && sha256sum -c SHA256SUMS)
+ssh beagle 'mkdir -p ~/vxe-stage'
+scp vxe-stage/{vxe-enc.ko,bbai64-tidl-vxe.dtb,SHA256SUMS} beagle:vxe-stage/
+```
+
+보드에서 정상 tidl3로 부팅한 상태에서 설치한다. `/boot/firmware`가 실제 부트 파티션인지, 기존 항목의 DTB가 D 단계에 설치한 기준 DTB인지 확인한다. 아래 검사나 설치가 실패하면 부트 설정을 수정하기 전에 중단한다.
+
+```bash
+cd "$HOME/vxe-stage"
+k=6.18.39-arm64-k3-r47-tidl3
+boot=/boot/firmware
+conf=$boot/extlinux/extlinux.conf
+module=/lib/modules/$k/updates/vxe-enc.ko
+sha256sum -c SHA256SUMS &&
+  test "$(uname -r)" = "$k" &&
+  test "$(modinfo -F vermagic ./vxe-enc.ko | cut -d' ' -f1)" = "$k" &&
+  test ! -e "$conf.pre-vxe" && test ! -e "$module" &&
+  test ! -e "$boot/ti/bbai64-tidl-vxe.dtb" &&
+  sudo cp "$conf" "$conf.pre-vxe" &&
+  sudo install -Dm644 vxe-enc.ko "$module" &&
+  sudo depmod -a "$k" &&
+  sudo install -m644 bbai64-tidl-vxe.dtb "$boot/ti/"
+```
+
+`/boot/firmware/extlinux/extlinux.conf`를 직접 편집한다. 정상 tidl3 항목을 복제해 `label tidl-vxe-test`, `fdt /ti/bbai64-tidl-vxe.dtb`를 지정한다. 기존 kernel과 append를 유지하고 `bbai64_tidl.entry` 값만 `tidl-vxe-test`로 바꾼다. default는 유지한다. 아래 비교에서 후보 항목 추가만 확인한 뒤 `sync` 및 `sudo reboot`를 실행하고 부트 메뉴에서 후보를 선택한다. 실패 시 기존 항목을 선택하거나 `extlinux.conf.pre-vxe`를 직접 복원한다.
+
+```bash
+diff -u /boot/firmware/extlinux/extlinux.conf.pre-vxe /boot/firmware/extlinux/extlinux.conf
+```
+
+후보 부팅에서 모듈과 V4L2 노드를 확인한다. VXE 노드가 없거나 TIDL 반복 검사(F)가 실패하면 다음 단계로 진행하지 않는다. F의 부트 검사에는 `--entry tidl-vxe-test`를 사용한다.
+
+```bash
+grep -w 'bbai64_tidl.entry=tidl-vxe-test' /proc/cmdline
+sudo modprobe vxe_enc
+v4l2-ctl --list-devices
+gst-inspect-1.0 v4l2h264enc
+```
+
+보드에서 송신한다. `/dev/video5`는 시험 당시 D435i 컬러 노드다. 번호가 다르면 1080p30 YUYV 컬러 노드를 선택한다. GStreamer의 `h264parse`, `mpegtsmux`와 `tcpserversink`가 필요하다.
+
+```bash
+gst-launch-1.0 -v \
+  v4l2src device=/dev/video5 io-mode=mmap ! \
+  'video/x-raw,format=YUY2,width=1920,height=1080,framerate=30/1' ! \
+  videoscale ! videoconvert ! \
+  'video/x-raw,format=NV12,width=1280,height=720,framerate=30/1' ! \
+  v4l2h264enc extra-controls="controls,video_bitrate=500000,video_gop_size=30,h264_i_frame_period=30" ! \
+  h264parse config-interval=-1 ! \
+  'video/x-h264,stream-format=byte-stream,alignment=au' ! \
+  mpegtsmux alignment=7 ! tcpserversink host=127.0.0.1 port=5000
+
+```
+
+호스트 터미널 1에서 SSH 터널을 연다.
+
+```bash
+ssh -N -L 5000:127.0.0.1:5000 beagle
+
+```
+
+호스트 터미널 2에서 영상을 수신한다. `tsdemux`와 `avdec_h264` 플러그인이 필요하다. 영상이 표시되면 송수신 경로가 동작한 것이다.
+
+```bash
+gst-launch-1.0 -v \
+  tcpclientsrc host=127.0.0.1 port=5000 ! \
+  tsdemux latency=0 ! h264parse ! avdec_h264 ! \
+  videoconvert ! autovideosink sync=false
+
+```
 
 ## 도구와 남은 작업
 
