@@ -15,6 +15,29 @@ Debian을 유지하며 TI ONNX Runtime TIDL EP로 ResNet18 49/49 노드를 오�
 | 펌웨어 | 같은 SDK C71x·C66x 두 개·MAIN R5F 두 개. MCU2_0은 ETHFW=no로 재빌드. 기존 MCU R5F 보존 |
 | ORT 설정 | intra/inter-op=1, 순차 실행, spin off |
 
+## 현재 보드 상태
+
+2026-12-01 읽기 전용 조회에서 Debian 13.8 (arm64), 커널 `6.18.39-arm64-k3-r47-tidl3`, 부팅 항목 `tidl-vxe-test`와 DTB `/ti/bbai64-tidl-vxe.dtb`를 확인했다. C71x는 `j7-c71_0-fw`로 running 상태다. 시스템 Python은 3.13.5, `base-files`는 `13.8+deb13u8`, glibc 패키지 `libc6`는 `2.41-12+deb13u5`, `libstdc++6`는 `14.2.0-19`다. 현재 부팅의 TIDL 추론 회귀 검증은 남아 있다.
+
+APT 패키지 목록 갱신은 활성 상태다. `apt-daily.timer`는 enabled/active이며 `APT::Periodic::Update-Package-Lists=1`이다. 자동 업그레이드는 `apt-daily-upgrade.timer` disabled/inactive와 `APT::Periodic::Unattended-Upgrade=0`을 확인했다. 이 설정에서도 수동 `apt upgrade`는 실행할 수 있다.
+
+보드에서 다음 읽기 전용 명령으로 확인한다.
+
+```bash
+cat /etc/debian_version
+uname -rm
+cat /proc/cmdline
+grep -A3 '^label tidl-vxe-test$' /boot/firmware/extlinux/extlinux.conf
+python3 -VV
+dpkg-query -W base-files libc6 libstdc++6
+apt-config dump | grep 'APT::Periodic'
+systemctl is-enabled apt-daily.timer apt-daily-upgrade.timer
+systemctl is-active apt-daily.timer apt-daily-upgrade.timer
+systemctl list-timers --all apt-daily.timer apt-daily-upgrade.timer
+```
+
+## 순정 이미지에서 재현
+
 ### 필요한 단계만
 
 1. 순정 보드/부트/DTB가 재현 기준과 같은지 확인하고 SD 복구 수단을 확보한다.

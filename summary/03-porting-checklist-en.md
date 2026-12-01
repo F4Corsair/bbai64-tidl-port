@@ -2,6 +2,8 @@
 
 This guide helps the engineer decide **which components to reuse, which features to enable, and which layer to modify first**. Use the [reproduction essentials](01-reproduction-en.md) for commands and the [troubleshooting record](02-troubleshooting-en.md) for decision history. The baseline is the TI ONNX Runtime TIDL EP path on J721E; other SoCs and releases require a fresh component/support assessment.
 
+Before regression testing, record the Debian point release, glibc package version, kernel, boot entry and DTB, and APT automatic-upgrade settings. The [reproduction essentials](01-reproduction-en.md) record the current Debian 13.8/VXE boot and the commands used to check it.
+
 ## 1. Components in the inference path
 
 The flow is **host model compilation → A72 application/ORT → TIDL EP and TIDL-RT → TIOVX/IPC and shared memory → C71x TIDL firmware and MMALIB/MMA → returned output**. A port must prepare both the Linux application environment and remote-core firmware.

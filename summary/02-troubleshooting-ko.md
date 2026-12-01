@@ -4,6 +4,7 @@
 
 | 단계 | 관측 → 필요한 수정 | 상세 자료 |
 |---|---|---|
+| Debian 13.6 → 13.8 | 2026-11-25 자동 APT 작업이 `base-files`를 `13.8+deb13u6`에서 `13.8+deb13u8`로 갱신했고 `libc6`도 업데이트했다. 보드의 APT 이력에서 `/usr/bin/unattended-upgrade`를 확인했다. | [현재 설정과 확인 명령](01-reproduction-ko.md) |
 | 버전 식별 | 처음의 11.02.00.07 가정 → RTOS .06/Linux .04/Tools11_02_04_00 확정 | [사전 분석](../docs/psdk-porting-preanalysis-ko.md), [재평가](../bbai64-porting/docs/porting-reassessment-ko.md) |
 | DT/코어 | BBAI64 순정 carveout과 SDK ELF 불일치 → 보드 DT에 SDK 맵 통합 | [전략](../docs/bbai64-porting-strategy-ko.md), [후보 맵](files/staging/dt/sdk-memory-map.dtsi) |
 | DMA heap | Vision Apps 전용 heap 없음 → 커널0001 | [이식 근거](../bbai64-porting/patches/ti-dma-backport-ko.md) |

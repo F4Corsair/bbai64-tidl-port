@@ -15,6 +15,29 @@ While retaining Debian, all 49/49 ResNet18 nodes were offloaded through the TI O
 | Firmware | C71x, two C66x, and two MAIN R5F images from the same SDK. Rebuild MCU2_0 with ETHFW=no. Preserve the existing MCU R5F firmware |
 | ORT settings | intra/inter-op=1, sequential execution, spinning off |
 
+## Current board state
+
+A read-only check on 2026-12-01 found Debian 13.8 (arm64), kernel `6.18.39-arm64-k3-r47-tidl3`, boot entry `tidl-vxe-test`, and DTB `/ti/bbai64-tidl-vxe.dtb`. C71x was running with `j7-c71_0-fw`. System Python is 3.13.5, `base-files` is `13.8+deb13u8`, the glibc package `libc6` is `2.41-12+deb13u5`, and `libstdc++6` is `14.2.0-19`. TIDL inference regression testing on this boot remains pending.
+
+APT package-list refresh remains enabled. `apt-daily.timer` is enabled and active, and `APT::Periodic::Update-Package-Lists=1`. Automatic upgrades are disabled. `apt-daily-upgrade.timer` is disabled and inactive, and `APT::Periodic::Unattended-Upgrade=0`. Manual `apt upgrade` remains available.
+
+Run these read-only checks on the board.
+
+```bash
+cat /etc/debian_version
+uname -rm
+cat /proc/cmdline
+grep -A3 '^label tidl-vxe-test$' /boot/firmware/extlinux/extlinux.conf
+python3 -VV
+dpkg-query -W base-files libc6 libstdc++6
+apt-config dump | grep 'APT::Periodic'
+systemctl is-enabled apt-daily.timer apt-daily-upgrade.timer
+systemctl is-active apt-daily.timer apt-daily-upgrade.timer
+systemctl list-timers --all apt-daily.timer apt-daily-upgrade.timer
+```
+
+## Reproducing from the stock image
+
 ### Required steps only
 
 1. Check the stock board, boot configuration, and DTB against the baseline and establish SD recovery.

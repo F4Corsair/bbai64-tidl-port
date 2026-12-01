@@ -1,0 +1,67 @@
+--- a/probe.py
++++ b/probe.py
+@@ -104,6 +104,7 @@
+     expected = cpu_run(output, feed)
+     log("after_cpu_run")
+     results = []
++    previous_starts = {}
+     for iteration in range(11):
+         log("before_tidl_run", iteration=iteration)
+         actual = tidl_run(output, feed)
+@@ -118,14 +119,36 @@
+             raise RuntimeError("CPU/TIDL absolute tolerance exceeded")
+         log("before_benchmark", iteration=iteration)
+         spans = intervals(tidl)
++        starts = {key: start for key, start, _ in spans}
++        if previous_starts and (
++            starts.keys() != previous_starts.keys()
++            or any(start <= previous_starts[key] for key, start in starts.items())
++        ):
++            raise RuntimeError("missing or stale TIDL subgraph timestamps")
++        previous_starts = starts
+         log("after_benchmark", iteration=iteration, intervals=spans)
++        if iteration == 0:
++            paths = set()
++            for line in Path("/proc/self/maps").read_text().splitlines():
++                fields = line.split(maxsplit=5)
++                if len(fields) != 6:
++                    continue
++                path = Path(fields[5])
++                if path.name.startswith(("libonnxruntime", "onnxruntime_pybind11_state",
++                                        "libtidl_", "libvx_tidl_", "libtivision_apps",
++                                        "libti_rpmsg_char", "libpython3.12")):
++                    paths.add(str(path))
++            log("loaded_libraries", paths=sorted(paths))
+         results.append(actual.copy())
+     stacked = np.stack(results)
++    drift = float(np.max(np.abs(stacked - stacked[0])))
++    if drift != 0:
++        raise RuntimeError(f"repeated outputs drifted by {drift}")
+     np.save(args.output, stacked, allow_pickle=False)
+     digest = hashlib.sha256(args.output.read_bytes()).hexdigest()
+     del cpu_run, tidl_run, cpu, tidl
+     log("sessions_released")
+-    log("pass", calls=len(results), drift=float(np.max(np.abs(stacked - stacked[0]))),
++    log("pass", calls=len(results), drift=drift,
+         sha256=digest)
+ 
+ 
+--- a/run.sh
++++ b/run.sh
+@@ -13,12 +13,14 @@
+     "LD_LIBRARY_PATH=$port/rpmsg-work/diagnostic-lib:$port/staging/lib:$here/usr/lib"
+     "BBAI64_RPMSG_TRACE=1" "TIDL_RT_DEBUG=1" )
+ unset SKIP_TIOVX_INIT LD_PRELOAD PYTHONPATH
+-env "${env_args[@]}" "$python" -c 'import sys, numpy, onnxruntime as o; print(sys.version, numpy.__file__, o.__file__, o.__version__, o.get_available_providers()); assert sys.version_info[:2] == (3,12) and o.__version__ == "1.15.0" and "TIDLExecutionProvider" in o.get_available_providers()'
++env "${env_args[@]}" "$python" -c 'import sys, numpy, onnxruntime as o; print(sys.version, numpy.__file__, o.__file__, o.__version__, o.get_available_providers()); assert sys.version_info[:3] == (3,12,12) and numpy.__version__ == "1.26.4" and o.__version__ == "1.15.0" and "TIDLExecutionProvider" in o.get_available_providers()'
+ unset SUDO_ASKPASS
+ sudo -v
+ {
+     uname -a
+-    cat /etc/os-release
++    cat /etc/debian_version /etc/os-release /proc/cmdline
++    python3 -VV
++    dpkg-query -W base-files libc6 libstdc++6
+     sha256sum "$data/model.onnx" "$data/input.f32" "$here/probe.py" "$here/onnxrt_wrapper.py" \
+         "$port/rpmsg-work/diagnostic-lib/libti_rpmsg_char.so.0" "$port/staging/lib/"*.so.*
+     (cd "$data/artifacts"; find . -type f -print0 | sort -z | xargs -0 sha256sum)

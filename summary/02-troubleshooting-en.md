@@ -4,6 +4,7 @@ For the working configuration, follow the [reproduction essentials](01-reproduct
 
 | Stage | Observation → required change | Details |
 |---|---|---|
+| Debian 13.6 → 13.8 | On 2026-11-25, automatic APT maintenance updated `base-files` from `13.8+deb13u6` to `13.8+deb13u8` and also updated `libc6`. The board’s APT history recorded `/usr/bin/unattended-upgrade`. | [Current settings and checks](01-reproduction-en.md) |
 | Release identification | Initial 11.02.00.07 assumption → confirmed RTOS .06/Linux .04/Tools 11_02_04_00 | [Initial analysis](../docs/psdk-porting-preanalysis-en.md), [reassessment](../bbai64-porting/docs/porting-reassessment-en.md) |
 | DT/cores | Stock BBAI64 carveouts did not match SDK ELF addresses → integrate the SDK map into the board DT | [Strategy](../docs/bbai64-porting-strategy-en.md), [candidate map](files/staging/dt/sdk-memory-map.dtsi) |
 | DMA heap | Vision Apps heap absent → kernel patch 0001 | [Backport rationale](../bbai64-porting/patches/ti-dma-backport-en.md) |

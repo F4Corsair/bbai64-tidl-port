@@ -23,12 +23,18 @@ BeagleBone AI-64(J721E)에서 Debian을 유지하며 TI ONNX Runtime의 TIDL Exe
 | 항목 | 버전·설정 |
 |---|---|
 | 보드 | BeagleBone AI-64 / TI J721E |
-| OS | Debian 13.6 |
+| OS | Debian 13.6 (기존 추론 검증 기준) |
 | 커널 | 6.18.39-arm64-k3-r47 기반, 호환 패치 적용 tidl3 |
 | PSDK | RTOS 11.02.00.06 / 대응 Linux 11.02.00.04 |
 | TIDL Tools / TI ONNX Runtime | 11_02_04_00 / 1.15.0 |
 | MCU2_0 펌웨어 | ETHFW 비활성화 |
 | ORT 실행 | 단일 스레드·순차 실행·spin 비활성화 |
+
+## 현재 보드 상태
+
+2026-12-01 읽기 전용 조회에서 Debian 13.8 (arm64), 커널 `6.18.39-arm64-k3-r47-tidl3`, 부팅 항목 `tidl-vxe-test`와 DTB `/ti/bbai64-tidl-vxe.dtb`를 확인했다. C71x는 `j7-c71_0-fw`로 running 상태다.
+
+APT 패키지 목록 갱신은 활성 상태다. `apt-daily.timer`는 enabled/active이며 `APT::Periodic::Update-Package-Lists=1`이다. 자동 업그레이드는 `apt-daily-upgrade.timer` disabled/inactive와 `APT::Periodic::Unattended-Upgrade=0`을 확인했다. [상세 구성과 확인 명령](summary/01-reproduction-ko.md)
 
 ## 카메라와 VXE 확장
 

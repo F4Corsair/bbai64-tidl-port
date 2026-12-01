@@ -80,6 +80,7 @@
 # Python ORT experiment reports
 !/bbai64-porting/python-ort-validation/
 !/bbai64-porting/python-ort-validation/*.md
+!/bbai64-porting/python-ort-validation/debian13.8-validation.patch
 
 # Camera and display documentation and reproducible inputs
 !/camera-display/

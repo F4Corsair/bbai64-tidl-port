@@ -23,12 +23,18 @@ Required patches, configuration files, and scripts are in [summary/files](summar
 | Item | Version or setting |
 |---|---|
 | Board | BeagleBone AI-64 / TI J721E |
-| OS | Debian 13.6 |
+| OS | Debian 13.6 (historical inference baseline) |
 | Kernel | Based on 6.18.39-arm64-k3-r47, with compatibility patches; tidl3 build |
 | PSDK | RTOS 11.02.00.06 / corresponding Linux 11.02.00.04 |
 | TIDL Tools / TI ONNX Runtime | 11_02_04_00 / 1.15.0 |
 | MCU2_0 firmware | ETHFW disabled |
 | ORT execution | Single-threaded, sequential execution, spinning disabled |
+
+## Current board state
+
+A read-only check on 2026-12-01 found Debian 13.8 (arm64), kernel `6.18.39-arm64-k3-r47-tidl3`, boot entry `tidl-vxe-test`, and DTB `/ti/bbai64-tidl-vxe.dtb`. C71x was running with `j7-c71_0-fw`.
+
+APT package-list refresh remains enabled. `apt-daily.timer` is enabled and active, and `APT::Periodic::Update-Package-Lists=1`. Automatic upgrades are disabled. `apt-daily-upgrade.timer` is disabled and inactive, and `APT::Periodic::Unattended-Upgrade=0`. [Configuration and verification commands](summary/01-reproduction-en.md)
 
 ## Camera and VXE extension
 
