@@ -36,6 +36,21 @@ BeagleBone AI-64(J721E)에서 Debian을 유지하며 TI ONNX Runtime의 TIDL Exe
 
 APT 패키지 목록 갱신은 활성 상태다. `apt-daily.timer`는 enabled/active이며 `APT::Periodic::Update-Package-Lists=1`이다. 자동 업그레이드는 `apt-daily-upgrade.timer` disabled/inactive와 `APT::Periodic::Unattended-Upgrade=0`을 확인했다. [상세 구성과 확인 명령](summary/01-reproduction-ko.md)
 
+### APT 자동 업그레이드 비활성화 권장사항
+
+검증된 보드 환경을 유지하려면 패키지 목록 갱신은 허용하고 설치된 패키지의 자동 업그레이드를 끈다. 보드에서 아래 명령을 실행한다.
+
+```bash
+printf '%s\n' 'APT::Periodic::Update-Package-Lists "1";' \
+  'APT::Periodic::Unattended-Upgrade "0";' |
+  sudo tee /etc/apt/apt.conf.d/99-bbai64-periodic >/dev/null
+sudo systemctl disable --now apt-daily-upgrade.timer
+apt-config dump | grep 'APT::Periodic'
+systemctl is-enabled apt-daily-upgrade.timer
+```
+
+확인 결과에서 `Unattended-Upgrade`는 `0`, `apt-daily-upgrade.timer`는 `disabled`여야 한다. 수동 `apt upgrade`는 계속 실행할 수 있다. 자동 업그레이드를 다시 켜거나 수동으로 패키지를 갱신하면 TI 런타임 호환성이 달라질 수 있으므로, 버전 변경 후 Native/C++와 Python 추론을 다시 검증한다.
+
 ## 카메라와 VXE 확장
 
 D435i RGB 입력, VXE 합성 H.264 인코딩, D435i에서 SSH를 거쳐 호스트 GStreamer로 재생하는 경로를 실기에서 확인했습니다. 현재 스트리밍 재현 기준은 **1280×720·30 fps, VXE 목표 500 kbit/s**입니다. VXE 후보 부팅에서 TIDL 추론 회귀와 스트리밍 동시 실행, JPEG 대비 CPU·전송량·수신 성능은 후속 검증 항목입니다.

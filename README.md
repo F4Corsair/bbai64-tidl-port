@@ -36,6 +36,21 @@ A read-only check on 2026-12-01 found Debian 13.8 (arm64), kernel `6.18.39-arm64
 
 APT package-list refresh remains enabled. `apt-daily.timer` is enabled and active, and `APT::Periodic::Update-Package-Lists=1`. Automatic upgrades are disabled. `apt-daily-upgrade.timer` is disabled and inactive, and `APT::Periodic::Unattended-Upgrade=0`. [Configuration and verification commands](summary/01-reproduction-en.md)
 
+### Disable automatic APT upgrades
+
+To preserve the validated board environment, keep package-list refresh enabled and disable automatic upgrades of installed packages. Run these commands on the board.
+
+```bash
+printf '%s\n' 'APT::Periodic::Update-Package-Lists "1";' \
+  'APT::Periodic::Unattended-Upgrade "0";' |
+  sudo tee /etc/apt/apt.conf.d/99-bbai64-periodic >/dev/null
+sudo systemctl disable --now apt-daily-upgrade.timer
+apt-config dump | grep 'APT::Periodic'
+systemctl is-enabled apt-daily-upgrade.timer
+```
+
+Verify that `Unattended-Upgrade` is `0` and that `apt-daily-upgrade.timer` is disabled. Manual `apt upgrade` remains available. Re-enabling automatic upgrades or updating packages manually can affect TI runtime compatibility. Rerun Native/C++ and Python inference checks after package versions change.
+
 ## Camera and VXE extension
 
 Board tests confirmed D435i RGB input, synthetic VXE H.264 encoding and D435i playback on the host through SSH and GStreamer. The current streaming baseline is **1280×720 at 30 fps with a VXE target bitrate of 500 kbit/s**. TIDL regression in the VXE candidate boot, concurrent streaming and inference, and the CPU, traffic and receiver comparison with JPEG remain open.
