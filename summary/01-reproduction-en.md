@@ -1,4 +1,6 @@
-# Reproduce the TIDL environment from a stock BBAI64
+# Reproduce the TIDL environment on a stock Debian 13.8 BBAI64
+
+The complete A–H procedure passed on hardware after flashing Debian 13.8 to a fresh SD card. Debian 13.8 is the reproduction baseline.
 
 ## Starting conditions
 
@@ -328,4 +330,4 @@ sudo env RPMSG_LIB_DIR="$PWD/rpmsg-work/diagnostic-lib" bash scripts/08-check-ti
 )
 ```
 
-Require YOLO7 exit 0, 338/338 offloaded nodes, 20 frame directories and a positive TIDL subgraph time. The final Native/C++ runs must meet the criteria in E. Retain logs, the payload manifest, boot entry and package versions. Full hardware reproduction from a stock SD remains a separate verification step.
+Require YOLO7 exit 0, 338/338 offloaded nodes, 20 frame directories and a positive TIDL subgraph time. The final Native/C++ runs must meet the criteria in E. Retain logs, the payload manifest, boot entry and package versions.

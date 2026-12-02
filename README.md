@@ -4,7 +4,7 @@
 
 # BBAI64 TIDL Porting Record
 
-Implementation notes and reproduction resources for running inference through the TI ONNX Runtime TIDL Execution Provider on BeagleBone AI-64 (J721E), while retaining Debian.
+Implementation notes and reproduction resources for running inference through the TI ONNX Runtime TIDL Execution Provider on BeagleBone AI-64 (J721E) with Debian 13.8.
 
 **Verified results:** all 49 ResNet18 nodes assigned to TIDL; inference and CPU-output comparison passed; one warm-up and ten measured runs completed with no change in repeated outputs. Direct evidence of MMA use, application-level accuracy, and long-duration stability remain separate validation tasks.
 
@@ -12,21 +12,22 @@ Implementation notes and reproduction resources for running inference through th
 
 | Document | Contents |
 |---|---|
-| [Reproduction essentials](summary/01-reproduction-en.md) | Required steps, versions, commands, and remaining work starting from a stock system |
+| [Reproduction essentials](summary/01-reproduction-en.md) | Installation and inference reproduction from a freshly flashed Debian 13.8 SD card |
 | [Troubleshooting record](summary/02-troubleshooting-en.md) | Problems encountered, fixes, and links to supporting documents |
 | [TIDL porting checklist](summary/03-porting-checklist-en.md) | Component and feature choices, porting order, driver backports, and additional checks |
 
-Required patches, configuration files, and scripts are in [summary/files](summary/files). Full SDK and Linux source trees, large build outputs, and models are excluded. The shortened procedure has not yet been rerun end to end on a freshly flashed SD card; check its prerequisites and stop conditions.
+The complete guide passed on a freshly flashed Debian 13.8 SD card. Reproduction requires the full [summary/files](summary/files) directory, including the large local artifacts. Verify `payload/SHA256SUMS` before starting.
 
 ## Validated configuration
 
 | Item | Version or setting |
 |---|---|
 | Board | BeagleBone AI-64 / TI J721E |
-| OS | Debian 13.6 (historical inference baseline) |
+| OS | Debian 13.8 (arm64, full reproduction passed on a fresh SD) |
 | Kernel | Based on 6.18.39-arm64-k3-r47, with compatibility patches; tidl3 build |
 | PSDK | RTOS 11.02.00.06 / corresponding Linux 11.02.00.04 |
 | TIDL Tools / TI ONNX Runtime | 11_02_04_00 / 1.15.0 |
+| Python TIDL | CPython 3.12.12 / NumPy 1.26.4 / `sudo python3.12` |
 | MCU2_0 firmware | ETHFW disabled |
 | ORT execution | Single-threaded, sequential execution, spinning disabled |
 
@@ -53,7 +54,7 @@ Verify that `Unattended-Upgrade` is `0` and that `apt-daily-upgrade.timer` is di
 
 ## Camera and VXE extension
 
-Board tests confirmed D435i RGB input, synthetic VXE H.264 encoding and D435i playback on the host through SSH and GStreamer. The current streaming baseline is **1280×720 at 30 fps with a VXE target bitrate of 500 kbit/s**. TIDL regression in the VXE candidate boot, concurrent streaming and inference, and the CPU, traffic and receiver comparison with JPEG remain open.
+Board tests confirmed D435i RGB input, synthetic VXE H.264 encoding and D435i playback on the host through SSH and GStreamer. The current streaming baseline is **1280×720 at 30 fps with a VXE target bitrate of 500 kbit/s**. The VXE boot passed TIDL regression checks, including C++ inference during synthetic H.264 encoding. Concurrent camera streaming and TIDL inference, and CPU, traffic and receiver comparisons with JPEG, remain open.
 
 - [Streaming reproduction commands](camera-display/vxe-port/streaming-en.md)
 - [Camera and display work log](camera-display/worklog-en.md) and [outcomes and follow-up](camera-display/outcomes-en.md)

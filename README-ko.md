@@ -4,7 +4,7 @@
 
 # BBAI64 TIDL 포팅 기록
 
-BeagleBone AI-64(J721E)에서 Debian을 유지하며 TI ONNX Runtime의 TIDL Execution Provider로 추론을 실행한 기록과 재현 자료입니다.
+BeagleBone AI-64(J721E)에서 Debian 13.8을 기반으로 TI ONNX Runtime의 TIDL Execution Provider로 추론을 실행한 기록과 재현 자료입니다.
 
 **확인된 성과:** ResNet18 전체 49개 노드 TIDL 배정, 실제 추론 및 CPU 출력 비교 통과, 워밍업 1회와 반복 10회 성공, 반복 출력 변화 0. MMA 직접 사용 근거·제품 정확도·장시간 안정성은 별도 검증 항목입니다.
 
@@ -12,21 +12,22 @@ BeagleBone AI-64(J721E)에서 Debian을 유지하며 TI ONNX Runtime의 TIDL Exe
 
 | 문서 | 내용 |
 |---|---|
-| [작업 재현 핵심 노트](summary/01-reproduction-ko.md) | 순정 상태에서 필요한 단계·버전·실행 명령·남은 작업 |
+| [작업 재현 핵심 노트](summary/01-reproduction-ko.md) | 새 Debian 13.8 SD에서 설치부터 추론까지 재현하는 절차 |
 | [시행착오 확인용 노트](summary/02-troubleshooting-ko.md) | 단계별 문제와 해결, 상세 자료 링크 |
 | [TIDL 포팅 정보 노트](summary/03-porting-checklist-ko.md) | 다른 버전·보드에서 확인할 호환성 및 검증 기준 |
 
-필수 패치·설정·스크립트는 [summary/files](summary/files)에 있습니다. SDK·Linux 전체 소스·대용량 빌드 결과·모델은 포함하지 않습니다. 단축 재현 절차 전체를 새 순정 SD에서 다시 시험한 것은 아니므로 핵심 노트의 전제와 중단 조건을 확인하세요.
+새 SD 카드에 Debian 13.8 이미지를 플래시한 뒤 가이드의 전체 절차가 통과했습니다. 재현에는 대용량 로컬 산출물을 포함한 [summary/files](summary/files) 전체가 필요합니다. 시작 전에 `payload/SHA256SUMS`를 확인하세요.
 
 ## 검증 구성
 
 | 항목 | 버전·설정 |
 |---|---|
 | 보드 | BeagleBone AI-64 / TI J721E |
-| OS | Debian 13.6 (기존 추론 검증 기준) |
+| OS | Debian 13.8 (arm64, 새 SD에서 전체 재현 검증 완료) |
 | 커널 | 6.18.39-arm64-k3-r47 기반, 호환 패치 적용 tidl3 |
 | PSDK | RTOS 11.02.00.06 / 대응 Linux 11.02.00.04 |
 | TIDL Tools / TI ONNX Runtime | 11_02_04_00 / 1.15.0 |
+| Python TIDL | CPython 3.12.12 / NumPy 1.26.4 / `sudo python3.12` |
 | MCU2_0 펌웨어 | ETHFW 비활성화 |
 | ORT 실행 | 단일 스레드·순차 실행·spin 비활성화 |
 
@@ -53,7 +54,7 @@ systemctl is-enabled apt-daily-upgrade.timer
 
 ## 카메라와 VXE 확장
 
-D435i RGB 입력, VXE 합성 H.264 인코딩, D435i에서 SSH를 거쳐 호스트 GStreamer로 재생하는 경로를 실기에서 확인했습니다. 현재 스트리밍 재현 기준은 **1280×720·30 fps, VXE 목표 500 kbit/s**입니다. VXE 후보 부팅에서 TIDL 추론 회귀와 스트리밍 동시 실행, JPEG 대비 CPU·전송량·수신 성능은 후속 검증 항목입니다.
+D435i RGB 입력, VXE 합성 H.264 인코딩, D435i에서 SSH를 거쳐 호스트 GStreamer로 재생하는 경로를 실기에서 확인했습니다. 현재 스트리밍 재현 기준은 **1280×720·30 fps, VXE 목표 500 kbit/s**입니다. VXE 부팅에서 TIDL 추론 회귀와 합성 H.264 인코딩 중 C++ 추론을 확인했습니다. 실제 카메라 스트리밍과 TIDL 추론의 동시 실행, JPEG 대비 CPU·전송량·수신 성능은 후속 검증 항목입니다.
 
 - [스트리밍 재현 명령](camera-display/vxe-port/streaming-ko.md)
 - [카메라·디스플레이 작업 과정](camera-display/worklog-ko.md) 및 [성과와 후속 계획](camera-display/outcomes-ko.md)
