@@ -1,5 +1,7 @@
 # TI Python ONNX Runtime Validation Results
 
+This document records the environment at the time of the investigation. See the [current guide](debian13.8-validation-en.md) for the Debian 13.8 deployment and YOLO7 results.
+
 ## Confirmed
 
 - The earlier C++ baseline on the board passed one warm-up and ten repeated inferences. Maximum absolute error relative to CPU output was 0.722227, with zero drift. [Earlier results](../docs/porting-reassessment-en.md)

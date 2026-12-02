@@ -96,3 +96,10 @@
 !/camera-display/vxe-port/*.dtso
 !/camera-display/vxe-port/*.sh
 !/camera-display/vxe-port/*.md
+
+# Large local inputs for the self-contained reproduction payload.
+# Copy the complete summary/files directory, including these artifacts.
+/summary/files/payload/*.tar.gz
+/summary/files/payload/*.out
+/summary/files/payload/*.ko
+/summary/files/payload/*.dtb

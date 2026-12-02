@@ -1,5 +1,7 @@
 # BBAI64 TIDL Python Runtime Porting Preanalysis
 
+This document records the environment at the time of the investigation. See the [current guide](debian13.8-validation-en.md) for the Debian 13.8 deployment and YOLO7 results.
+
 2026-12-01 · [한국어](preanalysis-ko.md)
 
 **Reuse CPython 3.12.12, NumPy 1.26.4, and TI ORT 1.15.0 from the TI J721E ADAS RootFS in a private directory.** This combination and TI's official wrapper already ran ResNet18 on Debian 13.6. The board now runs Debian 13.8 with the VXE device tree, so the first on-board implementation gate is to reproduce the existing C++ baseline on the current boot. This investigation used unprivileged read-only SSH and static analysis on the host. It performed no installation, build, inference, or reboot. [Prior Python results](results-en.md) · [C++ porting reassessment](../docs/porting-reassessment-en.md)

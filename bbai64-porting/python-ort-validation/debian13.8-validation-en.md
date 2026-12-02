@@ -2,7 +2,29 @@
 
 [한국어](debian13.8-validation-ko.md)
 
-On 2026-12-01, host checks verified the original bundle and its internal manifest before creating a separate candidate. Read-only board checks confirmed Debian 13.8, the VXE boot, a running C71x, the existing Native/C++ scripts, and matching input checksums. [Candidate patch](debian13.8-validation.patch) · [Preanalysis](preanalysis-en.md)
+This guide records usage and hardware results for the TIDL Python runtime on Debian 13.8. See the [preanalysis](preanalysis-en.md) and [candidate patch](debian13.8-validation.patch) for the SDK and ABI evidence and bundle changes.
+
+## Persistent Python path on the board
+
+On 2026-12-02, the verified bundle was staged at `/home/debian/.local/opt/tidl-python/3.12.12`. A fresh login finds `~/.local/bin/python3.12` through the existing `~/.profile`. The launcher sets the TI library path and defaults to `SOC=J721E` for its process. Checks confirmed CPython 3.12.12, NumPy 1.26.4, TI ORT 1.15.0 and TIDL EP registration. System `python3` and `python3.13` still report 3.13.5. The ordinary account passed runtime import. To roll back, remove the launcher and its versioned directory from the user home.
+
+For privileged runs, the board also has `/usr/local/bin/python3.12` and a root-owned runtime at `/usr/local/lib/tidl-python-3.12.12`. The command `sudo python3.12 -V` reports 3.12.12. This installation uses separate, checksum-verified copies of the TI libraries. Remove these two administrative installation paths to roll back.
+
+## Official YOLO7 example
+
+Run on the board from the example directory with the existing model, compiled artifacts and inputs in place. Preserve prior `outputs/yolo7/offload` files separately if needed for comparison.
+
+```bash
+cd ~/tidl/runtimes/examples/python/basic_example
+python3 -V
+python3.12 -V
+sudo python3.12 -V
+sudo python3.12 ./basic_example.py --infer --models yolo7 --verbose
+```
+
+The ordinary account loaded the TI EP and assigned all 338 nodes to TIDL. Vision Apps then failed to open `/dev/mem` and the dedicated DMA heap, and ORT reported `Create state function failed`. The board had `root:kmem 0640` on `/dev/mem` and `root:root 0600` on the heap. The privileged comparison passed DMA heap and IPC initialization. The same model exited 0, offloaded 338/338 nodes, processed 20 frames and reported saving results to `outputs/yolo7/offload`. Reported mean total and subgraph times were 40.64 ms and 38.47 ms for that run. The user subsequently confirmed the PATH-based command above on the board. [Ordinary account log](board-results.BXW9Wd/yolo7.log) · [Device permissions](board-results.BXW9Wd/access.log) · [Privileged comparison log](board-results.BXW9Wd/yolo7-sudo.log)
+
+Device permissions and sudo configuration were preserved. Concurrent Python inference and VXE encoding, unprivileged acceleration, and full Debian 13.8 reproduction from a stock image remain open.
 
 ## Debian 13.8 Python hardware result
 
@@ -10,7 +32,7 @@ On `tidl-kernel-test-3`, an unprivileged import confirmed CPython 3.12.12, NumPy
 
 A, B, C, and the official wrapper each completed 11 calls with 11 graph markers and advancing TIDL benchmark timestamps. Drift and the maximum difference from A were zero. The four output files had identical hashes. The mappings show private pybind, staged TI provider, TIDL RT and Vision Apps, and RPMsg 0.6.11 from diagnostic-lib. System Python and model checksum results matched before and after.
 
-The collected archive is `board-results.800dz8/results.tar` with SHA256 `a1233bf2a32127b0da3357b0fa67471670c65dbf4778109c8bc36b98198b50a8`. Both C++ diagnostic manifests passed. The VXE regression comparison awaits a user-controlled boot change.
+The collected archive is `board-results.800dz8/results.tar` with SHA256 `a1233bf2a32127b0da3357b0fa67471670c65dbf4778109c8bc36b98198b50a8`. Both C++ diagnostic manifests passed. The four Python cases and both Native/C++ regressions also passed on the [VXE boot](vxe-ab-en.md).
 
 ## First hardware result
 

@@ -1,5 +1,13 @@
 # BBAI64 TI Python ORT 검증 가이드
 
+## 현재 사용과 검증 기록
+
+Debian 13.8 보드에서 고정 경로의 Python 3.12.12와 TI ORT 1.15.0을 사용한다. YOLO7 공식 예제는 `sudo python3.12`로 20프레임을 처리했다. 고정 경로, 실행 명령 및 결과는 [Debian 13.8 실기·사용 가이드](debian13.8-validation-ko.md)에 있다. [VXE 비교](vxe-ab-ko.md)에는 초기 시간 초과와 후속 실기를, [사전 조사](preanalysis-ko.md)에는 SDK·ABI 근거를 기록했다.
+
+## Debian 13.6의 격리 검증 절차
+
+아래는 당시 스레드 설정 비교의 재현 절차다. [당시 결과](results-ko.md)를 참고한다.
+
 이 실험은 기존 ResNet18 모델과 TIDL 아티팩트에 대해 Python ORT 스레드 설정만 바꾼다. B가 통과하면 TI 공식 Wrapper의 스레드 설정을 지원한다. 이어 같은 릴리스의 Wrapper 자체를 시험한다. C는 참고 결과로 기록한다.
 
 | 케이스 | 설정 |

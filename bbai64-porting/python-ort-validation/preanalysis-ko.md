@@ -1,5 +1,7 @@
 # BBAI64 TIDL Python Runtime 포팅 사전 조사
 
+이 문서는 당시 검증 환경의 기록이다. Debian 13.8 배치와 YOLO7 결과는 [현재 가이드](debian13.8-validation-ko.md)를 참고한다.
+
 2026-12-01 · [English](preanalysis-en.md)
 
 **권장 경로는 TI J721E ADAS RootFS에서 확보한 CPython 3.12.12, NumPy 1.26.4, TI ORT 1.15.0을 전용 디렉터리에서 실행하는 것이다.** 이전 Debian 13.6 실기에서 이 조합과 TI 공식 Wrapper로 ResNet18 추론을 검증했다. 현재 보드는 Debian 13.8과 VXE용 DT로 부팅 중이므로, 후속 구현의 첫 실기 통과 조건은 현재 부팅에서 기존 C++ 기준선을 다시 확보하는 것이다. 이번에는 일반 계정 SSH 조회와 호스트 정적 분석을 수행했다. 설치·빌드·추론·재부팅은 수행하지 않았다. [기존 Python 검증 결과](results-ko.md) · [C++ 포팅 재평가](../docs/porting-reassessment-ko.md)

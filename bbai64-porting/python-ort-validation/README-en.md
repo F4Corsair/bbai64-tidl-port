@@ -1,5 +1,13 @@
 # BBAI64 TI Python ONNX Runtime Validation Guide
 
+## Current use and validation records
+
+The Debian 13.8 board uses Python 3.12.12 and TI ORT 1.15.0 from persistent paths. The official YOLO7 example processed 20 frames with `sudo python3.12`. See the [Debian 13.8 validation and usage guide](debian13.8-validation-en.md) for paths, commands and results. The [VXE comparison](vxe-ab-en.md) records the initial timeout and follow-up tests. The [preanalysis](preanalysis-en.md) covers SDK and ABI evidence.
+
+## Isolated validation on Debian 13.6
+
+The following procedure reproduces the original thread settings comparison. See the [historical results](results-en.md).
+
 This test varies Python ONNX Runtime thread settings while reusing the existing ResNet18 model and TIDL artifacts. Case B tests the official TI wrapper's thread settings. If B passes, the runner also tests the wrapper itself from the same release. Case C is a reference run.
 
 | Case | Settings |

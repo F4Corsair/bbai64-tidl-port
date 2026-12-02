@@ -32,7 +32,7 @@ Start with **one file-input ONNX classifier, minimal user space, and the shipped
 | Shipped multicore or C71x-focused minimum | Reducing cores changes host/RTOS peers, startup barriers, and shared-region initialization ownership | Retain C71x, two C66x, two MAIN R5F; preserve existing MCU R5F services |
 | SDK binary reuse or source rebuild | Reuse minimizes changes; rebuild only components with demonstrated ABI/allocator/board-initialization differences | Reuse TI runtime, rebuild MCU2_0 noeth, use a compatible RPMsg library |
 | Existing Linux or TI reference kernel | Existing Linux needs missing TI interfaces ported; reference kernel still needs board DT/boot validation | Retain Debian/r47 with four kernel patches |
-| C++ or Python application | Python additionally requires a matching ORT binding/Python ABI | Validate C++ first to remove binding differences |
+| C++ or Python application | Python additionally requires a matching ORT binding/Python ABI | Establish a C++ baseline, then isolate SDK Python 3.12 and TI ORT 1.15.0 |
 | Full offload or partial CPU execution | Operator support/EP partitioning determine placement; acceptable fallback depends on accuracy/latency goals | ResNet18 delegates 49/49 nodes; do not assume this for another model |
 
 Disabling ETHFW is different from BUILD_MCU_BOARD_DEPENDENCIES=no, which also changes other EVM camera/display dependencies. Choose required features first. **Reusing shipped firmware does not imply support for every board feature.**
@@ -113,6 +113,8 @@ Pin the SoC and Tools, and hash the model, artifacts, input, and preprocessing a
 5. Narrow timeouts using the last marker, stacks, or system calls; do not extend timeouts or recompile without evidence.
 
 Label conclusions **Verified/Likely/Unverified**. Continue when a fixable boundary has been identified; proceed conditionally when required source, tools, and recovery are available; defer when those prerequisites cannot be obtained. A conclusion that Debian cannot be retained must identify the specific blocking interface.
+
+When adding Python, check the interpreter ABI, TI EP registration and device access separately. Run the Native/C++ baseline before and after Python, and record offload and outputs. See the [validation and usage guide](../bbai64-porting/python-ort-validation/debian13.8-validation-en.md) for the Debian 13.8 Python and YOLO7 criteria and limits.
 
 ### 5.6. Validating camera and VXE alongside TIDL
 

@@ -1,0 +1,7 @@
+a6d82de14ca5e4deda6a142474abd968a9880f18de99eb76974c7380f797a3c4  ./6.18.39-arm64-k3-r47-tidl3-local-package.tar.gz
+34d03312cd53ebdf9632924e47afa09b17692aeadbe1c18e79086efae8a34c6b  ./python-ort-debian13.8.tar.gz
+1cef6c1794b2742ea6904c398e44c3d51ed5cb68c42df22220b7af26886b50b8  ./resnet18.tar.gz
+30eb5dcb92f2fe26d5019047be75a73ac898ed4b361fa266f7b5400a27488ee5  ./sdk-runtime.tar.gz
+eb4b942ceb50f08af12801f92beeef299f2a90a5feabd08039b0917a01b9cd2c  ./yolo7.tar.gz
+2042886e7ee5d4ee2dd78ce0c8420a8a4e2e42b302b533decaa561fb74253b51  ./vxe-enc.ko
+e60858c8397c8255aab5add08dc06a1484c0d7c07ea0316ca4ce7f86c5813b1a  ./bbai64-tidl-vxe.dtb

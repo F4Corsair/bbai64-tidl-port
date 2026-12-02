@@ -1,222 +1,164 @@
-# 순정 BBAI64 → TIDL 실행 핵심 노트
+# 순정 BBAI64 → TIDL 환경 재현
 
-## 확인된 목표와 구성
+## 시작 조건
 
-Debian을 유지하며 TI ONNX Runtime TIDL EP로 ResNet18 49/49 노드를 오프로딩했다. 워밍업 1회+10회 추론에서 출력 변화 0, CPU 대비 최대 절대오차 0.722227, 평균 target.Run 5.715ms였다. 디버그·호스트 처리 포함 수치이며 제품 성능/전체 정확도/MMA 직접 카운터 검증은 아니다.
+재현 입력은 완전한 `summary/files` 디렉터리다. `payload/`에는 검증된 커널·모듈, SDK 런타임과 펌웨어, ResNet18 및 YOLO7, VXE 산출물과 Python 묶음이 있다. 큰 바이너리는 로컬 재현 자료이므로 Git 체크아웃만으로는 준비되지 않는다. 작업 호스트로 디렉터리 전체를 복사하고 `payload/SHA256SUMS`를 통과해야 시작한다.
 
-| 구분 | 재현 기준 |
-|---|---|
-| 보드 | BeagleBone AI-64 / J721E(TDA4VM) |
-| 순정 이미지 | BeagleBoard Debian Trixie Xfce 2026-07-24, Debian 13.6 |
-| 커널 | 6.18.39-arm64-k3-r47, 기준 커밋 c03783811916b255c974912b3fd2eceb30fa8146 → tidl3 |
-| SDK | RTOS 11.02.00.06 / 대응 Linux 11.02.00.04 |
-| TIDL / MMALIB | Tools 11_02_04_00 / MMALIB 11_02_00_06 |
-| 타깃 ORT | **TI 1.15.0**, Debian ORT 1.21과 혼용하지 않음 |
-| 펌웨어 | 같은 SDK C71x·C66x 두 개·MAIN R5F 두 개. MCU2_0은 ETHFW=no로 재빌드. 기존 MCU R5F 보존 |
-| ORT 설정 | intra/inter-op=1, 순차 실행, spin off |
+- 보드는 BeagleBone AI-64 / J721E GP, BeagleBoard Trixie Xfce 2026-07-24 계열의 별도 시험 SD다. Debian 13.8과 기존 순정 부트 DT가 준비돼 있어야 한다. 순정 SD의 Debian 버전이 다르면 먼저 사용자가 시험 SD를 13.8로 준비한 뒤 진행한다.
+- 대상 커널은 `6.18.39-arm64-k3-r47-tidl3`다. SDK Linux 11.02.00.04와 RTOS 11.02.00.06에 대응하는 TI ORT 1.15.0 및 Tools 11_02_04_00을 사용한다.
+- 오류가 나면 해당 단계에서 중단한다. 명령은 호스트와 보드 위치를 구분해 실행한다. 부트 파일 설치·편집·복원과 재부팅은 사용자가 직접 수행한다.
+## A. 호스트에서 묶음 확인 및 전송
 
-## 현재 보드 상태
-
-2026-12-01 읽기 전용 조회에서 Debian 13.8 (arm64), 커널 `6.18.39-arm64-k3-r47-tidl3`, 부팅 항목 `tidl-vxe-test`와 DTB `/ti/bbai64-tidl-vxe.dtb`를 확인했다. C71x는 `j7-c71_0-fw`로 running 상태다. 시스템 Python은 3.13.5, `base-files`는 `13.8+deb13u8`, glibc 패키지 `libc6`는 `2.41-12+deb13u5`, `libstdc++6`는 `14.2.0-19`다. 현재 부팅의 TIDL 추론 회귀 검증은 남아 있다.
-
-APT 패키지 목록 갱신은 활성 상태다. `apt-daily.timer`는 enabled/active이며 `APT::Periodic::Update-Package-Lists=1`이다. 자동 업그레이드는 `apt-daily-upgrade.timer` disabled/inactive와 `APT::Periodic::Unattended-Upgrade=0`을 확인했다. 이 설정에서도 수동 `apt upgrade`는 실행할 수 있다.
-
-보드에서 다음 읽기 전용 명령으로 확인한다.
+프로젝트 루트에서 실행한다. 출력된 전송 묶음의 SHA256을 기록한다.
 
 ```bash
-cat /etc/debian_version
-uname -rm
-cat /proc/cmdline
-grep -A3 '^label tidl-vxe-test$' /boot/firmware/extlinux/extlinux.conf
-python3 -VV
+set -e
+(cd summary/files/payload && sha256sum -c SHA256SUMS)
+bundle=$(mktemp /tmp/bbai64-repro.XXXXXX.tar.gz)
+tar -czf "$bundle" -C summary/files scripts src staging rpmsg-work payload
+sha256sum "$bundle"
+ssh beagle 'test ! -e ~/bbai64-repro.tar.gz'
+scp "$bundle" beagle:bbai64-repro.tar.gz
+```
+
+## B. 보드에서 입력 준비
+
+출력된 외부 SHA256이 A와 같은지 확인하고 계속한다. 패키지 설치 후에도 Debian 13.8을 확인한다.
+
+```bash
+set -e
+test "$(cat /etc/debian_version)" = 13.8
+test "$(uname -m)" = aarch64
+cd "$HOME"
+read -rp "Host archive SHA256: " expected
+printf '%s  %s\n' "$expected" bbai64-repro.tar.gz | sha256sum -c -
+test ! -e bbai64-porting
+test ! -e models/resnet18
+test ! -e tidl
+mkdir bbai64-porting
+tar --no-same-owner -xzf bbai64-repro.tar.gz -C bbai64-porting
+cd bbai64-porting
+(cd payload && sha256sum -c SHA256SUMS)
+tar --no-same-owner -xzf payload/sdk-runtime.tar.gz
+mkdir -p "$HOME/models"
+tar --no-same-owner -xzf payload/resnet18.tar.gz -C "$HOME/models"
+tar --no-same-owner -xzf payload/yolo7.tar.gz -C "$HOME"
+(cd "$HOME/models/resnet18" && sha256sum -c SHA256SUMS)
+sudo apt-get update
+sudo apt-get install --yes build-essential python3 kmod libegl1 libgles2 libgbm1 \
+  v4l-utils gstreamer1.0-tools gstreamer1.0-plugins-base \
+  gstreamer1.0-plugins-good gstreamer1.0-plugins-bad
+test "$(cat /etc/debian_version)" = 13.8
+bash scripts/01-check-boot-dt.sh --baseline
 dpkg-query -W base-files libc6 libstdc++6
 apt-config dump | grep 'APT::Periodic'
-systemctl is-enabled apt-daily.timer apt-daily-upgrade.timer
-systemctl is-active apt-daily.timer apt-daily-upgrade.timer
-systemctl list-timers --all apt-daily.timer apt-daily-upgrade.timer
 ```
 
-## 순정 이미지에서 재현
+현재 보드와 같은 업데이트 정책을 적용하려면 사용자가 `/etc/apt/apt.conf.d/99-bbai64-periodic`에 아래 두 값을 설정한다. 이후 `sudo systemctl disable --now apt-daily-upgrade.timer`를 실행한다. `apt-config dump`의 유효 값과 두 타이머의 상태를 확인한다.
 
-### 필요한 단계만
-
-1. 순정 보드/부트/DTB가 재현 기준과 같은지 확인하고 SD 복구 수단을 확보한다.
-2. 커널 4개 패치를 한 번에 적용하여 tidl3 이미지와 일치 모듈을 빌드한다.
-3. BBAI64 보드 DT에 Vision Apps 예약 메모리를 적용한다. EVM DT 전체를 교체하지 않는다.
-4. 같은 버전 펌웨어를 배치하되 MCU2_0은 처음부터 noeth판을 사용한다.
-5. TI 라이브러리를 별도 폴더에 두고 RPMsg 0.6.11을 프로세스별로 지정한다.
-6. 고정 Tools로 생성한 모델·아티팩트·입력 한 세트를 사용한다.
-7. DMA → 초기화 → 단일/반복 추론을 검사한다. 실패 단계 이후에는 진행하지 않는다.
-
-중간 tidl1/tidl2, ETHFW를 켠 진단 펌웨어, SIGBUS 재현, endpoint=0 우회 실패를 재현할 필요는 없다.
-
-## 명령 순서
-
-아래는 **현재 검증된 이미지와 GP/비서명 ELF 구성** 기준이다. 호스트와 보드 명령을 구분한다. 원격 실행은 사용자 담당이며 순정 파일 충돌·DTB 불일치를 무시하지 않는다. UART 없이 SSH가 끊기면 SD의 FAT 부트 설정과 Linux 루트의 펌웨어 링크를 다른 PC에서 복구한다.
-
-### A. 호스트: 독립 작업 폴더와 커널
-
-프로젝트 루트에서 시작한다. summary에는 큰 파일을 만들지 않는다.
-
-```bash
-cp -a summary/files "$HOME/bbai64-repro"
-cd "$HOME/bbai64-repro"
-bash scripts/install-kernel-build-deps.sh
-mkdir kernel-work
-git clone --depth 1 --branch 6.18.39-arm64-k3-r47 \
- https://github.com/RobertCNelson/linux-stable-rcn-ee.git kernel-work/linux
-test "$(git -C kernel-work/linux rev-parse HEAD)" = c03783811916b255c974912b3fd2eceb30fa8146
-for p in "$PWD"/patches/000[123]-*.patch; do
- git -C kernel-work/linux apply --check "$p" && git -C kernel-work/linux apply "$p" || break
-done
-bash scripts/prepare-tidl3-kernel.sh
-BUILD_JOBS=8 bash scripts/build-tidl3-kernel.sh
-(cd kernel-work/stage-tidl3 && sha256sum -c SHA256SUMS)
+```text
+APT::Periodic::Update-Package-Lists "1";
+APT::Periodic::Unattended-Upgrade "0";
 ```
 
-어느 명령이든 오류면 중단한다. prepare가 앞선 패치 합성 결과를 재확인한다. 전체 OS 재생성 없이 커널+모듈만 필요하다. 메모리 여유가 적으면 JOBS=2~4. 빌드는 사용자 수행이며 본 summary 작성 중 실행하지 않았다.
+## C. 사용자 부트 파일과 모듈 설치
 
-### B. 호스트: SDK 런타임 추출과 최종 noeth 펌웨어
-
-SDK를 외부 경로에 확보한다. 아래 `/실제/경로`를 실제 SDK 경로로 바꾼다. export는 지정 라이브러리/비서명 펌웨어만 읽고 매니페스트 해시를 검사한다. 타 버전은 거부하며 전체 rootfs를 풀지 않는다.
+실제 SD 부트 파티션이 `/boot/firmware`에 마운트돼 있는지 확인한다.
 
 ```bash
-cd "$HOME/bbai64-repro"
-python3 scripts/export-sdk-runtime.py /실제/경로/SDK/tisdk-adas-image-j721e-evm.tar.xz
-python3 firmware-work/prepare.py /실제/경로/SDK "$HOME/bbai64-sdk-noeth"
-bash firmware-work/build.sh "$HOME/bbai64-sdk-noeth" noeth build
-cp "$HOME/bbai64-sdk-noeth/vision_apps/out/J721E/R5F/FREERTOS/release/vx_app_rtos_linux_mcu2_0.out" \
- staging/firmware/vision_apps_evm/vx_app_rtos_linux_mcu2_0.out
-```
-
-펌웨어는 TI Arm Clang 4.0.4.LTS를 쓴다. SDK 원본은 수정하지 않는다. noeth 출력의 ELF/map 로드 범위·resource table 검사는 [검증 구현](../bbai64-porting/firmware-work/check-noeth-elf.py)과 [검증 결과](../bbai64-porting/firmware-work/deploy-noeth/noeth-elf-validation.json)를 기준으로 확인한다. 빌드 위치가 달라 전체 파일 해시가 달라도 메모리 검사 없이 승인하지 않는다. 현재 검증된 noeth ELF를 쓰려면 원 프로젝트의 deploy-noeth 파일을 이 staging 경로로 복사하고 해당 SHA256SUMS를 확인한다. 같은 최종 파일을 직접 준비한 경우 펌웨어 재빌드는 생략한다.
-
-### C. 호스트: 보드로 필요한 묶음만 전송
-
-```bash
-cd "$HOME/bbai64-repro"
-tar -czf "$HOME/bbai64-runtime.tar.gz" scripts src staging rpmsg-work
-scp "$HOME/bbai64-runtime.tar.gz" beagle:~/
-scp kernel-work/6.18.39-arm64-k3-r47-tidl3-local-package.tar.gz beagle:~/
-```
-
-모델은 원 프로젝트의 `tidl/ready/resnet18/` 검증 세트를 사용한다. summary에는 큰 모델을 중복 보관하지 않았다.
-
-```bash
-# 호스트 프로젝트 루트에서
-(cd tidl/ready/resnet18 && sha256sum -c SHA256SUMS)
-ssh beagle 'mkdir -p ~/models/resnet18'
-scp -r tidl/ready/resnet18/. beagle:models/resnet18/
-```
-
-새로 컴파일하려면 [고정 버전 Docker/공식 모델 절차](../tidl/README-ko.md), [입력/양자화 검증 결과](../tidl/ready/resnet18/README-ko.md)를 사용한다. 양자화·입력/모델/아티팩트 세트를 혼합하지 않는다.
-
-### D. 보드: 설치 준비와 기준 DT 검사
-
-```bash
-mkdir -p ~/bbai64-porting
-tar -xzf ~/bbai64-runtime.tar.gz -C ~/bbai64-porting
-cd ~/bbai64-porting
-sudo apt-get update
-sudo apt-get install --yes build-essential python3 kmod
-bash scripts/01-check-boot-dt.sh --baseline
-```
-
-기준 DTB가 다르면 제공 candidate.dtb를 그대로 사용하지 않는다. 현재 부트 DTB에서 메모리 맵을 재통합해야 한다. 같은 기준이면:
-
-```bash
-sudo install -m 0644 staging/dt/k3-j721e-bbai64-tidl-candidate.dtb /boot/firmware/ti/
-```
-
-### E. 보드: 새 커널·펌웨어·부트 항목
-
-커널 패키지 검사·모듈/이미지 설치 명령은 [tidl3 가이드 2–3번](../bbai64-porting/docs/tidl3-deployment-ko.md)을 따른다. **순정 상태에는 tidl2 항목이 없으므로 그 가이드 4번 자동 생성 코드는 사용하지 않는다.** 대신 아래처럼 수동 항목을 추가한다.
-
-펌웨어 링크에 기존 파일이 있으면 덮어쓰지 말고 대상·백업·복구를 먼저 정한다. 아래는 이름이 비어 있는 재현용 시험 SD 기준이다. MCU R5F 파일은 포함하지 않는다.
-
-```bash
-cd ~/bbai64-porting
-bash <<'SH'
-set -euo pipefail
-while read -r name image; do
- [ ! -e "/lib/firmware/$name" ] && [ ! -L "/lib/firmware/$name" ]
-done < staging/manifests/firmware-map.tsv
-sudo install -d /lib/firmware/bbai64-final-11.02
-while read -r name image; do
- sudo install -m 0644 "staging/firmware/vision_apps_evm/$image" /lib/firmware/bbai64-final-11.02/
- sudo ln -s "bbai64-final-11.02/$image" "/lib/firmware/$name"
-done < staging/manifests/firmware-map.tsv
-SH
-sudo cp /boot/firmware/extlinux/extlinux.conf /boot/firmware/extlinux/extlinux.conf.pre-tidl-final
-sudoedit /boot/firmware/extlinux/extlinux.conf
-```
-
-기존 정상 항목을 남기고 `label tidl-final`을 추가한다. kernel은 `/Image-6.18.39-arm64-k3-r47-tidl3.gz`, fdt는 `/ti/k3-j721e-bbai64-tidl-candidate.dtb`로 지정한다. append는 기존 정상 항목에서 그대로 복사하고 끝에 `bbai64_tidl.entry=tidl-final`을 추가한다. 새 항목에는 fdtdir를 넣지 않는다. default를 tidl-final로 변경한다. 검증 구성의 root는 /dev/mmcblk1p3이고 initrd 지정은 없었다. 다른 구성에서 root를 추측해 변경하지 않는다. initrd가 있으면 실제 부트 파일과 펌웨어 포함 여부를 먼저 확인한다.
-
-설정과 설치한 이미지·DT·모듈을 확인한 뒤 `sync`, `sudo reboot`를 실행한다. 접속이 돌아오지 않으면 SD에서 extlinux.conf.pre-tidl-final을 복원한다. 구형 DT로 돌아가기 전 추가한 5개 펌웨어 링크도 원래 상태로 복구한다. 전체 이미지 백업을 생략해도 이 최소 복구 자료는 보존한다.
-
-### F. 보드: 기능 검사
-
-```bash
-uname -r
-cat /proc/cmdline
-cd ~/bbai64-porting
-bash scripts/01-check-boot-dt.sh --entry tidl-final
-bash scripts/02-check-remoteproc.sh
-sudo bash scripts/03-check-ipc-dma.sh --allocate
-sudo env RPMSG_LIB_DIR="$PWD/rpmsg-work/diagnostic-lib" bash scripts/04-check-tidl-runtime.sh --init
-sudo env RPMSG_LIB_DIR="$PWD/rpmsg-work/diagnostic-lib" \
- bash scripts/08-check-tidl-repeat.sh \
- "$HOME/models/resnet18/model.onnx" "$HOME/models/resnet18/artifacts/" \
- "$HOME/models/resnet18/input.f32" 1.0
-```
-
-03의 호스트 DMA 통과/미검증은 DSP 추론까지 검증하지 않았다는 뜻이다. 04 오류면 추론으로 진행하지 않는다. 08의 종료0·REPEAT_OK·출력비교·매회 benchmark를 확인한다. ORT 단일 스레드가 기본이며 debug 로그가 켜진 시험 구성이다. 전역 Debian 라이브러리를 덮어쓰지 않는다.
-
-### G. 호스트·보드: VXE 빌드, 설치와 스트리밍
-
-호스트에서 A 단계의 tidl3 빌드 출력을 사용한다. 기존 빌드와 같은 ARM64 컴파일러, `Module.symvers`, `dtc`와 `fdtoverlay`가 필요하다. `files/vxe/`의 빌드 스크립트와 DT 오버레이로 전송할 모듈·DTB를 생성한다. 아래 빌드는 사용자가 실행한다. 실패하면 전송하지 않는다.
-
-```bash
-cd "$HOME/bbai64-repro"
-bash vxe/build.sh vxe-stage
-(cd vxe-stage && sha256sum -c SHA256SUMS)
-ssh beagle 'mkdir -p ~/vxe-stage'
-scp vxe-stage/{vxe-enc.ko,bbai64-tidl-vxe.dtb,SHA256SUMS} beagle:vxe-stage/
-```
-
-보드에서 정상 tidl3로 부팅한 상태에서 설치한다. `/boot/firmware`가 실제 부트 파티션인지, 기존 항목의 DTB가 D 단계에 설치한 기준 DTB인지 확인한다. 아래 검사나 설치가 실패하면 부트 설정을 수정하기 전에 중단한다.
-
-```bash
-cd "$HOME/vxe-stage"
+set -e
+cd "$HOME/bbai64-porting"
 k=6.18.39-arm64-k3-r47-tidl3
 boot=/boot/firmware
 conf=$boot/extlinux/extlinux.conf
-module=/lib/modules/$k/updates/vxe-enc.ko
-sha256sum -c SHA256SUMS &&
-  test "$(uname -r)" = "$k" &&
-  test "$(modinfo -F vermagic ./vxe-enc.ko | cut -d' ' -f1)" = "$k" &&
-  test ! -e "$conf.pre-vxe" && test ! -e "$module" &&
-  test ! -e "$boot/ti/bbai64-tidl-vxe.dtb" &&
-  sudo cp "$conf" "$conf.pre-vxe" &&
-  sudo install -Dm644 vxe-enc.ko "$module" &&
-  sudo depmod -a "$k" &&
-  sudo install -m644 bbai64-tidl-vxe.dtb "$boot/ti/"
+test ! -e "$conf.pre-bbai64-repro"
+test ! -e "/lib/modules/$k"
+test ! -e "$boot/Image-$k.gz"
+test ! -e "/boot/config-$k"
+test ! -e "/boot/System.map-$k"
+test ! -e "$boot/ti/k3-j721e-bbai64-tidl-candidate.dtb"
+test ! -e "$boot/ti/bbai64-tidl-vxe.dtb"
+mkdir kernel-package
+tar --no-same-owner -xzf "payload/$k-local-package.tar.gz" -C kernel-package
+(cd kernel-package && sha256sum -c SHA256SUMS)
+test "$(modinfo -F vermagic "kernel-package/lib/modules/$k/kernel/drivers/rpmsg/rpmsg_char.ko.xz" | cut -d' ' -f1)" = "$k"
+test "$(modinfo -F vermagic payload/vxe-enc.ko | cut -d' ' -f1)" = "$k"
+sudo cp -a "$conf" "$conf.pre-bbai64-repro"
+sudo cp -a "kernel-package/lib/modules/$k" /lib/modules/
+sudo install -m644 "kernel-package/boot/config-$k" "kernel-package/boot/System.map-$k" /boot/
+sudo install -m644 "kernel-package/boot/Image-$k.gz" "$boot/"
+sudo install -m644 staging/dt/k3-j721e-bbai64-tidl-candidate.dtb payload/bbai64-tidl-vxe.dtb "$boot/ti/"
+sudo install -Dm644 payload/vxe-enc.ko "/lib/modules/$k/updates/vxe-enc.ko"
+sudo depmod -a "$k"
+cmp "kernel-package/boot/Image-$k.gz" "$boot/Image-$k.gz"
+cmp staging/dt/k3-j721e-bbai64-tidl-candidate.dtb "$boot/ti/k3-j721e-bbai64-tidl-candidate.dtb"
+cmp payload/bbai64-tidl-vxe.dtb "$boot/ti/bbai64-tidl-vxe.dtb"
 ```
 
-`/boot/firmware/extlinux/extlinux.conf`를 직접 편집한다. 정상 tidl3 항목을 복제해 `label tidl-vxe-test`, `fdt /ti/bbai64-tidl-vxe.dtb`를 지정한다. 기존 kernel과 append를 유지하고 `bbai64_tidl.entry` 값만 `tidl-vxe-test`로 바꾼다. default는 유지한다. 아래 비교에서 후보 항목 추가만 확인한 뒤 `sync` 및 `sudo reboot`를 실행하고 부트 메뉴에서 후보를 선택한다. 실패 시 기존 항목을 선택하거나 `extlinux.conf.pre-vxe`를 직접 복원한다.
+## D. 펌웨어와 부트 항목
+
+검증된 noeth MCU2_0을 포함한 펌웨어 다섯 개를 설치한다. 기존 링크는 복구 디렉터리에 보관한다.
 
 ```bash
-diff -u /boot/firmware/extlinux/extlinux.conf.pre-vxe /boot/firmware/extlinux/extlinux.conf
+set -e
+cd "$HOME/bbai64-porting"
+sudo mkdir /lib/firmware/bbai64-psdk-11.02 /lib/firmware/bbai64-repro-backup
+while read -r name image; do
+  sudo install -m644 "staging/firmware/vision_apps_evm/$image" /lib/firmware/bbai64-psdk-11.02/
+  if [[ -e /lib/firmware/$name || -L /lib/firmware/$name ]]; then
+    sudo mv -- "/lib/firmware/$name" "/lib/firmware/bbai64-repro-backup/$name"
+  fi
+  sudo ln -s "bbai64-psdk-11.02/$image" "/lib/firmware/$name"
+  cmp "staging/firmware/vision_apps_evm/$image" "/lib/firmware/$name"
+done < staging/manifests/firmware-map.tsv
+sudoedit /boot/firmware/extlinux/extlinux.conf
 ```
 
-후보 부팅에서 모듈과 V4L2 노드를 확인한다. VXE 노드가 없거나 TIDL 반복 검사(F)가 실패하면 다음 단계로 진행하지 않는다. F의 부트 검사에는 `--entry tidl-vxe-test`를 사용한다.
+기존 부트 항목을 보존하고 아래 두 항목을 직접 추가한다. `append`는 정상 SD 항목의 값을 복사한 뒤 표식을 추가한다. 재현 기준 root는 `/dev/mmcblk1p3`이고 새 항목에는 `fdtdir` 및 `initrd`가 없다. 첫 검증은 `tidl-kernel-test-3`를 선택하고 마지막에는 `tidl-vxe-test`를 기본으로 지정한다.
+
+| label | kernel | fdt | append marker |
+|---|---|---|---|
+| `tidl-kernel-test-3` | `/Image-6.18.39-arm64-k3-r47-tidl3.gz` | `/ti/k3-j721e-bbai64-tidl-candidate.dtb` | `bbai64_tidl.entry=tidl-kernel-test-3` |
+| `tidl-vxe-test` | `/Image-6.18.39-arm64-k3-r47-tidl3.gz` | `/ti/bbai64-tidl-vxe.dtb` | `bbai64_tidl.entry=tidl-vxe-test` |
 
 ```bash
-grep -w 'bbai64_tidl.entry=tidl-vxe-test' /proc/cmdline
+diff -u /boot/firmware/extlinux/extlinux.conf.pre-bbai64-repro /boot/firmware/extlinux/extlinux.conf
+```
+
+차이가 위 항목과 의도한 기본값뿐이면 사용자가 동기화하고 재부팅한다. 필요 시 원래 SD 항목을 선택하고 백업 extlinux와 펌웨어 링크를 직접 복원한다.
+
+## E. 기본 TIDL 부팅 검증
+
+```bash
+set -e
+cd "$HOME/bbai64-porting"
+test "$(uname -r)" = 6.18.39-arm64-k3-r47-tidl3
+bash scripts/01-check-boot-dt.sh --entry tidl-kernel-test-3
+bash scripts/02-check-remoteproc.sh
+sudo bash scripts/03-check-ipc-dma.sh --allocate
+sudo env RPMSG_LIB_DIR="$PWD/rpmsg-work/diagnostic-lib" bash scripts/04-check-tidl-runtime.sh --init
+sudo env RPMSG_LIB_DIR="$PWD/rpmsg-work/diagnostic-lib" bash scripts/08-check-tidl-repeat.sh \
+  "$HOME/models/resnet18/model.onnx" "$HOME/models/resnet18/artifacts/" \
+  "$HOME/models/resnet18/input.f32" 1.0
+```
+
+04 성공, 08의 종료 0, 워밍업 1회·측정 10회, 매회 benchmark 및 CPU 대비 최대 절대오차 ≤ 1.0, 반복 편차 0을 확인한다.
+
+## F. VXE 부팅 검증
+
+사용자가 `tidl-vxe-test`로 부팅한다. 아래 검사 후 VXE 장치 등록과 C++ 반복 추론의 E 기준을 확인한다.
+
+```bash
+set -e
+cd "$HOME/bbai64-porting"
+bash scripts/01-check-boot-dt.sh --entry tidl-vxe-test
 sudo modprobe vxe_enc
+readlink /sys/bus/platform/devices/4200000.video-encoder/driver | grep '/img_enc$'
 v4l2-ctl --list-devices
-gst-inspect-1.0 v4l2h264enc
+gst-inspect-1.0 v4l2h264enc >/dev/null
+sudo env RPMSG_LIB_DIR="$PWD/rpmsg-work/diagnostic-lib" bash scripts/08-check-tidl-repeat.sh \
+  "$HOME/models/resnet18/model.onnx" "$HOME/models/resnet18/artifacts/" \
+  "$HOME/models/resnet18/input.f32" 1.0
 ```
 
 보드에서 송신한다. `/dev/video5`는 시험 당시 D435i 컬러 노드다. 번호가 다르면 1080p30 YUYV 컬러 노드를 선택한다. GStreamer의 `h264parse`, `mpegtsmux`와 `tcpserversink`가 필요하다.
@@ -251,8 +193,45 @@ gst-launch-1.0 -v \
 
 ```
 
-## 도구와 남은 작업
+## G. 공유 Python 3.12 설치
 
-호스트 실측: ARM64 GCC 15.2.0, GNU Make 4.4.1, Python 3.14.4, Docker 29.10.0. 이들은 시험 이력이며 모두 필수 고정 버전이라고 단정하지 않는다. 펌웨어 TI Arm Clang 4.0.4.LTS와 모델 Ubuntu22.04/Python3.10/TI ORT1.15/Tools11_02_04_00은 버전 결합 기준이다. 호스트 추가 의존성은 files/scripts/install-kernel-build-deps.sh에 고정된 패키지 목록 참조. 보드 c++/Python3는 설치된 버전을 기록하고 SDK headers와 함께 사용한다.
+root 소유 런타임을 `/opt/tidl-python/3.12.12`에 한 번만 배치한다. 일반 및 sudo PATH의 `/usr/local/bin/python3.12`가 동일 런타임을 실행한다. 순정 로그인에서 사용자별 동명 실행기가 없어야 한다.
 
-추가 필요: 깨끗한 SD에서 이 단축 절차 전체 재현, 재부팅/장시간·다중 입력 검증, MMA 직접 프로파일 근거, 제품 정확도·성능 기준. 현재 파일은 성공 구성의 핵심을 모은 것이며 단축 절차 전체를 새 순정 SD에서 재시험한 것은 아니다.
+```bash
+set -e
+cd "$HOME/bbai64-porting"
+sudo bash scripts/install-tidl-python.sh "$PWD/payload/python-ort-debian13.8.tar.gz" "$PWD"
+test "$(command -v python3.12)" = /usr/local/bin/python3.12
+python3.12 -V
+sudo python3.12 -V
+python3 -V
+python3.13 -V
+python3.12 -c 'import sys,numpy,onnxruntime as o; print(sys.executable,numpy.__version__,o.__version__,o.get_available_providers())'
+```
+
+일반·sudo 모두 Python 3.12.12, 시스템 `python3`은 3.13.5를 확인한다. import 결과는 NumPy 1.26.4, TI ORT 1.15.0과 TIDL EP를 포함해야 한다. 복구 시 사용자 또는 위임받은 관리자가 위 실행기와 버전 디렉터리만 제거한다.
+
+## H. 공식 YOLO7과 최종 회귀 검증
+
+스트리밍을 중지하고 실행한다. 장치 접근을 위해 기존 sudo 권한을 사용한다. 예제는 묶음의 모델, TIDL 아티팩트와 입력 이미지를 읽고 새 `outputs/yolo7/offload`에 저장한다.
+
+```bash
+set -e -o pipefail
+cd "$HOME/tidl/runtimes/examples/python/basic_example"
+test ! -e outputs/yolo7/offload
+log=$(mktemp "$HOME/yolo7-repro.XXXXXX.log")
+sudo python3.12 ./basic_example.py --infer --models yolo7 --verbose |& tee "$log"
+grep -F 'Offloaded Nodes - 338, Total Nodes - 338' "$log"
+grep -F 'across 20 frames' "$log"
+for frame in {1..20}; do
+  test -d "outputs/yolo7/offload/frame_$frame"
+  test -n "$(find "outputs/yolo7/offload/frame_$frame" -maxdepth 1 -type f -size +0c -print -quit)"
+done
+cd "$HOME/bbai64-porting"
+sudo env RPMSG_LIB_DIR="$PWD/rpmsg-work/diagnostic-lib" bash scripts/04-check-tidl-runtime.sh --init
+sudo env RPMSG_LIB_DIR="$PWD/rpmsg-work/diagnostic-lib" bash scripts/08-check-tidl-repeat.sh \
+  "$HOME/models/resnet18/model.onnx" "$HOME/models/resnet18/artifacts/" \
+  "$HOME/models/resnet18/input.f32" 1.0
+```
+
+YOLO7 종료 0, 338/338 노드 오프로딩, 20개 프레임 디렉터리와 양의 TIDL 서브그래프 시간을 확인한다. 마지막 Native/C++도 E의 기준을 충족해야 한다. 단계별 로그, 입력 매니페스트, 부트 항목 및 패키지 버전을 보존한다. 이 문서의 순정 SD 전체 실기 검증은 별도로 수행한다.

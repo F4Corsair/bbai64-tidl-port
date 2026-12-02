@@ -2,7 +2,29 @@
 
 [English](debian13.8-validation-en.md)
 
-2026-12-01 호스트에서 기존 묶음의 외부·내부 SHA256을 검증하고 별도 후보를 생성했다. 보드 읽기 전용 조회에서 Debian 13.8, VXE DT 부팅, C71x running, 기존 Native/C++ 스크립트 및 입력 체크섬을 확인했다. Python과 Native/C++의 [후보 패치](debian13.8-validation.patch) · [사전 조사](preanalysis-ko.md)
+Debian 13.8에서 검증된 TIDL Python 런타임의 사용법과 실기 결과다. SDK 및 ABI 근거와 검증 묶음의 변경은 [사전 조사](preanalysis-ko.md)와 [후보 패치](debian13.8-validation.patch)에 기록했다.
+
+## 보드의 고정 Python 경로
+
+2026-12-02에 검증된 묶음을 `/home/debian/.local/opt/tidl-python/3.12.12`에 배치했다. 새 로그인에서 기존 `~/.profile`이 추가하는 `~/.local/bin/python3.12`가 SDK 런타임을 실행한다. 실행기는 프로세스에만 TI 라이브러리 경로와 기본 `SOC=J721E`를 설정한다. 새 로그인에서 3.12.12, NumPy 1.26.4, TI ORT 1.15.0, TIDL EP 등록을 확인했다. 시스템 `python3`와 `python3.13`은 3.13.5다. 일반 계정은 런타임 import까지 확인했다. 되돌리려면 사용자 홈의 실행기와 해당 버전 디렉터리만 제거한다.
+
+관리자 실행용으로 `/usr/local/bin/python3.12`와 root 소유 런타임 `/usr/local/lib/tidl-python-3.12.12`도 배치했다. `sudo python3.12 -V`에서 3.12.12를 확인했다. TI 라이브러리는 체크섬이 일치하는 별도 복사본을 사용한다. 되돌리려면 위 두 관리자 설치 경로를 제거한다.
+
+## 공식 YOLO7 예제
+
+보드에서 기존 모델, 컴파일 아티팩트, 입력 이미지가 준비된 예제 디렉터리에서 실행한다. 기존 `outputs/yolo7/offload` 결과를 비교에 쓸 경우 실행 전에 별도 보관한다.
+
+```bash
+cd ~/tidl/runtimes/examples/python/basic_example
+python3 -V
+python3.12 -V
+sudo python3.12 -V
+sudo python3.12 ./basic_example.py --infer --models yolo7 --verbose
+```
+
+일반 계정 실행은 TI EP 로딩과 338개 노드의 TIDL 배정까지 진행했으나 Vision Apps 초기화에서 `/dev/mem`과 전용 DMA heap에 접근하지 못해 `Create state function failed`로 종료됐다. 현재 `/dev/mem`은 `root:kmem 0640`, DMA heap은 `root:root 0600`이다. 관리자 권한 비교에서 DMA heap·IPC 초기화가 통과했고, 동일 모델로 종료 코드 0, 338/338 노드 오프로딩, 20프레임 처리, `outputs/yolo7/offload` 저장을 확인했다. 예제가 보고한 평균 전체 시간은 40.64 ms, 서브그래프 시간은 38.47 ms였다. 이 측정은 해당 실행에 한정된다. 이후 위 PATH 명령의 성공은 사용자 실기 결과로 확인했다. [일반 계정 로그](board-results.BXW9Wd/yolo7.log) · [장치 권한](board-results.BXW9Wd/access.log) · [관리자 비교 로그](board-results.BXW9Wd/yolo7-sudo.log)
+
+장치 권한과 sudo 설정은 변경하지 않았다. Python과 VXE 인코딩의 동시 실행, 일반 계정 가속 추론, 순정 이미지부터의 Debian 13.8 전체 재현은 후속 검증 항목이다.
 
 ## Debian 13.8 Python 실기 결과
 
@@ -10,7 +32,7 @@
 
 A·B·C·공식 Wrapper는 각각 11회 추론을 완료했다. 케이스별 graph 표식 11회와 증가하는 TIDL benchmark 타임스탬프를 확인했다. 반복 편차와 A 대비 최대 절대차는 모두 0이며 원시 출력 파일 4개의 해시가 일치했다. 매핑에는 격리된 pybind, staging의 TI provider·TIDL RT·Vision Apps, diagnostic-lib의 RPMsg 0.6.11이 기록됐다. 시스템 Python 출력 및 모델 체크섬 검사 결과도 전후 동일했다.
 
-회수본은 `board-results.800dz8/results.tar`이고 SHA256은 `a1233bf2a32127b0da3357b0fa67471670c65dbf4778109c8bc36b98198b50a8`다. 두 C++ 진단 묶음의 내부 체크섬을 확인했다. VXE 부팅 회귀 비교는 사용자 부팅 전환 후 진행한다.
+회수본은 `board-results.800dz8/results.tar`이고 SHA256은 `a1233bf2a32127b0da3357b0fa67471670c65dbf4778109c8bc36b98198b50a8`다. 두 C++ 진단 묶음의 내부 체크섬을 확인했다. VXE 부팅에서도 같은 네 케이스와 전후 Native/C++ 회귀를 통과했다. [VXE 비교](vxe-ab-ko.md)
 
 ## 첫 실기 결과
 

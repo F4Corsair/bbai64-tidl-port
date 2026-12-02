@@ -1,5 +1,7 @@
 # TI Python ORT 검증 결과
 
+이 문서는 당시 검증 환경의 기록이다. Debian 13.8 배치와 YOLO7 결과는 [현재 가이드](debian13.8-validation-ko.md)를 참고한다.
+
 ## 확인됨
 
 - 기존 보드 C++ 기준선에서 워밍업 1회와 반복 10회가 통과했다. CPU 대비 최대 절대오차는 0.722227이고 반복 편차는 0이다. [기존 결과](../docs/porting-reassessment-ko.md)
